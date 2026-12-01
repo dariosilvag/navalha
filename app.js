@@ -103,6 +103,54 @@
     return '<div class="fid"><div class="fid-h">' + ic('presente') + '<div><b>Cartão fidelidade</b><small>A cada ' + k.meta + ' atendimentos, ' + esc(cfgF().premio.toLowerCase()) + '</small></div><span>' + k.tem + '/' + k.meta + '</span></div><div class="selos">' + Array.from({ length: k.meta }, (_, i) => '<i class="' + (i < k.tem ? 'on' : '') + (i === k.meta - 1 ? ' last' : '') + '">' + (i === k.meta - 1 ? ic('presente') : i < k.tem ? ic('ok') : '') + '</i>').join('') + '</div>' + (k.tem === k.meta - 1 ? '<p class="note">Falta 1! O próximo é por nossa conta.</p>' : '') + '</div>';
   }
 
+
+  /* ---------------- mensagens automáticas no WhatsApp ----------------
+     Na demonstração, as mensagens são registradas e mostradas na tela. Na versão real, saem pela API oficial do WhatsApp (Meta). */
+  const MSG_TIPOS = [
+    ['confirmacao', 'Confirmação do agendamento', 'Na hora em que o cliente agenda (e paga)', 'Olá, {nome}! Seu horário na {loja} está confirmado ✅\n{servico} com {barbeiro}\n{data} às {hora}\n{pagamento}\nPrecisa remarcar? É só responder esta mensagem.'],
+    ['lembrete24', 'Lembrete na véspera', 'No dia anterior, às 18h', 'Oi, {nome}! Amanhã às {hora} você tem {servico} com {barbeiro} na {loja}. Responda 1 para confirmar ou 2 para remarcar. 💈'],
+    ['lembrete2h', 'Lembrete 2 horas antes', '2 horas antes do horário', '{nome}, seu horário é daqui a pouco, às {hora}, com {barbeiro}. Até já! 💈'],
+    ['pos', 'Agradecimento e avaliação', 'Logo depois do atendimento', 'Valeu pela visita, {nome}! Como foi com o {barbeiro}? Avalie em 10 segundos: {link}\nCartão fidelidade: {selos}.'],
+    ['cancelamento', 'Aviso de cancelamento', 'Quando um horário é cancelado', '{nome}, seu horário de {data} às {hora} foi cancelado. {credito}Para marcar de novo: {link}'],
+    ['retorno', 'Convite para voltar', 'Quando o cliente passa de 30 dias sem vir', 'Fala, {nome}! Já faz um tempo desde o seu último corte na {loja}. Bora agendar? Pague no Pix e ganhe {desconto}% de desconto: {link}']
+  ];
+  function cfgM() {
+    const c = db().config;
+    if (!c.mensagens) { c.mensagens = {}; MSG_TIPOS.forEach((t) => (c.mensagens[t[0]] = { ativo: true, txt: t[3] })); }
+    MSG_TIPOS.forEach((t) => { if (!c.mensagens[t[0]]) c.mensagens[t[0]] = { ativo: true, txt: t[3] }; });
+    return c.mensagens;
+  }
+  const linkAg = () => location.host + (Dd.perfil === 'mrkarol' ? '/mrkarol' : '');
+  function pagTxt(a) {
+    if (a.pagoTipo === 'clube') return 'Incluso no seu Clube.';
+    if (a.pagoTipo === 'total') return 'Pago: ' + money(a.pago) + ' ' + viaTxt(a.pagoVia) + '.';
+    if (a.pagoTipo === 'sinal') return 'Sinal de ' + money(a.pago) + ' pago. Falta ' + money(falta(a)) + ' no dia.';
+    return 'Valor: ' + money(a.preco) + ', pago na barbearia.';
+  }
+  function montarMsg(tipo, a, c, extra) {
+    const t = cfgM()[tipo].txt, k = c ? carimbos(c) : { tem: 0, meta: 10 };
+    const v = { nome: primeiro(c && c.nome), loja: db().loja.nome, servico: a ? serv(a.servico).nome : '', barbeiro: a ? primeiro(barb(a.barbeiro).nome) === 'Mr.' ? barb(a.barbeiro).nome : primeiro(barb(a.barbeiro).nome) : '', data: a ? diaLongo(a.data) : '', hora: a ? a.hora : '', pagamento: a ? pagTxt(a) : '', link: linkAg(), selos: k.tem + ' de ' + k.meta, desconto: cfgP().descontoPix, credito: (extra && extra.credito) ? 'Os ' + money(extra.credito) + ' pagos viraram crédito para o próximo horário. ' : '' };
+    return t.replace(/\{(\w+)\}/g, (m, x) => (x in v ? v[x] : m));
+  }
+  function enviarMsg(tipo, a, c, extra) {
+    if (!cfgM()[tipo] || !cfgM()[tipo].ativo) return null;
+    c = c || (a && cli(a.cliente)); if (!c) return null;
+    const m = { id: Dd.rid(), tipo, cliente: c.id, ag: a ? a.id : '', txt: montarMsg(tipo, a, c, extra), em: Date.now() };
+    db().mensagens = [m].concat(db().mensagens || []).slice(0, 300);
+    return m;
+  }
+  /* histórico inicial da demonstração (gerado a partir da agenda do dia) */
+  function semearMsgs() {
+    if (db().mensagens) return;
+    const out = [], agora = Date.now(), ag = db().agendamentos, add = (tipo, a, min) => { const c = cli(a.cliente); out.push({ id: Dd.rid(), tipo, cliente: c.id, ag: a.id, txt: montarMsg(tipo, a, c), em: agora - min * 60000 }); };
+    ag.filter((a) => a.data === hoje() && a.status === 'concluido').slice(-8).forEach((a, i) => add('pos', a, 20 + i * 37));
+    ag.filter((a) => a.data === Dd.dia(1) && a.status !== 'cancelado').slice(0, 10).forEach((a, i) => { add('lembrete24', a, 5 + i); a.lembrado = true; });
+    ag.filter((a) => a.data > hoje() && a.origem === 'online' && a.status !== 'cancelado').slice(0, 8).forEach((a, i) => add('confirmacao', a, 60 + i * 53));
+    db().mensagens = out.sort((x, y) => y.em - x.em); Dd.salvar();
+  }
+  const MSG_NOME = {}; MSG_TIPOS.forEach((t) => (MSG_NOME[t[0]] = t[1]));
+  const bolha = (m) => '<div class="zap"><div class="zap-h">' + ic('wa') + '<b>' + esc(db().loja.nome) + '</b><small>agora</small></div><p>' + esc(m.txt).replace(/\n/g, '<br>') + '</p></div>';
+
   /* ================================================================ CLIENTE ================================================================ */
   function aberto() {
     const ds = Dd.dsem(hoje()), m = Dd.minAgora(), ts = db().equipe.filter((b) => b.dias.indexOf(ds) >= 0);
@@ -171,7 +219,7 @@
       const b = barb(a.barbeiro), sv = serv(a.servico), L = db().loja, c = cli(a.cliente);
       return '<div class="ok-box"><div class="ok-i">' + ic('ok') + '</div><h2>' + (a.pago ? 'Pago e confirmado!' : 'Agendado!') + '</h2><p><b>' + esc(sv.nome) + '</b> com <b>' + esc(b.nome) + '</b><br>' + diaLongo(a.data) + ' às ' + a.hora + '</p><p class="pgs ok">' + rotuloPag(a) + '</p>' +
         '<div class="acts c"><button class="btn" data-act="ics" data-id="' + a.id + '">' + ic('cal') + 'Pôr na agenda</button><a class="btn wa" target="_blank" rel="noopener" href="' + wa(L.tel, 'Olá! Agendei ' + sv.nome + ' com o ' + b.nome + ' para ' + diaLongo(a.data) + ' às ' + a.hora + '. Nome: ' + c.nome + '.') + '">' + ic('wa') + 'Falar com a barbearia</a></div>' +
-        cartaoFid(c) + '<p class="note">Você recebe um lembrete no WhatsApp no dia anterior.</p><button class="lk" data-act="r-novo">' + ic('mais') + 'Fazer outro agendamento</button><p class="note dica">Dica para a apresentação: toque em <b>Painel da barbearia</b> e veja este horário na agenda do ' + esc(b.nome) + ', já marcado como ' + (a.pagoTipo === 'clube' ? 'Clube' : a.pagoTipo === 'total' ? 'pago' : a.pagoTipo === 'sinal' ? 'sinal pago' : 'a receber') + '.</p></div>';
+        (function () { const m = (db().mensagens || []).find((x) => x.ag === a.id && x.tipo === 'confirmacao'); return m ? '<p class="note">' + ic('ok') + ' Enviamos a confirmação no seu WhatsApp:</p>' + bolha(m) : ''; })() + cartaoFid(c) + '<p class="note">' + (cfgM().lembrete24.ativo ? 'Você recebe um lembrete no WhatsApp no dia anterior' + (cfgM().lembrete2h.ativo ? ' e 2 horas antes' : '') + '.' : '') + '</p><button class="lk" data-act="r-novo">' + ic('mais') + 'Fazer outro agendamento</button><p class="note dica">Dica para a apresentação: toque em <b>Painel da barbearia</b> e veja este horário na agenda do ' + esc(b.nome) + ', já marcado como ' + (a.pagoTipo === 'clube' ? 'Clube' : a.pagoTipo === 'total' ? 'pago' : a.pagoTipo === 'sinal' ? 'sinal pago' : 'a receber') + '.</p></div>';
     }
     return '';
   }
@@ -228,7 +276,7 @@
     const c = cli(a.cliente), devido = a.pagoTipo === 'sinal' ? cfgP().sinal : a.preco - (a.desconto || 0);
     if (c.credito) { const usado = Math.min(c.credito, Math.max(0, devido - a.cobrar)); c.credito = Math.round((c.credito - usado) * 100) / 100; a.creditoUsado = usado; }
     a.pago = Math.round(((a.cobrar || 0) + (a.creditoUsado || 0)) * 100) / 100; a.pagoVia = via; a.pagoEm = Date.now(); a.status = 'agendado'; delete a.expira;
-    clearInterval(relogio); S.res.passo = 7; S.res.feito = a.id; salvar(); render(); rolarAgendar();
+    enviarMsg('confirmacao', a); clearInterval(relogio); S.res.passo = 7; S.res.feito = a.id; salvar(); render(); rolarAgendar();
   }
 
   /* ================================================================ PAINEL ================================================================ */
@@ -269,7 +317,7 @@
     }
     h += '<section class="card"><div class="ch"><h2>' + ic('sino') + 'Lembretes de amanhã</h2><span class="note">' + amanha.filter((a) => a.lembrado || a.status === 'confirmado').length + ' de ' + amanha.length + ' avisados</span></div>' +
       (amanha.length ? amanha.map((a) => { const c = cli(a.cliente), s = serv(a.servico), b = barb(a.barbeiro), feito = a.lembrado || a.status === 'confirmado';
-        return '<div class="lem"><div class="rb"><b>' + a.hora + ' · ' + esc(c.nome) + '</b><small>' + esc(s.nome) + ' com ' + esc(b.nome) + (a.pagoTipo === 'clube' ? ' · Clube' : a.pago ? ' · já pagou' : '') + '</small></div>' + (feito ? '<span class="tag ok">' + ic('ok') + (a.status === 'confirmado' ? 'confirmado' : 'avisado') + '</span>' : '<a class="btn wa sm" target="_blank" rel="noopener" href="' + wa(c.tel, 'Oi, ' + primeiro(c.nome) + '! Lembrete da ' + db().loja.nome + ': amanhã às ' + a.hora + ', ' + s.nome + ' com o ' + b.nome + '. Responda 1 para confirmar ou 2 para remarcar. 💈') + '" data-act="lembrar" data-id="' + a.id + '">' + ic('wa') + 'Lembrar</a>') + '</div>'; }).join('') + '<p class="note pad">Na versão completa, os lembretes saem sozinhos pelo WhatsApp e a resposta "1" já confirma o horário.</p>' : '<p class="vazio">Nenhum horário amanhã.</p>') + '</section>';
+        return '<div class="lem"><div class="rb"><b>' + a.hora + ' · ' + esc(c.nome) + '</b><small>' + esc(s.nome) + ' com ' + esc(b.nome) + (a.pagoTipo === 'clube' ? ' · Clube' : a.pago ? ' · já pagou' : '') + '</small></div>' + (feito ? '<span class="tag ok">' + ic('ok') + (a.status === 'confirmado' ? 'confirmado' : 'avisado') + '</span>' : '<a class="btn wa sm" target="_blank" rel="noopener" href="' + wa(c.tel, 'Oi, ' + primeiro(c.nome) + '! Lembrete da ' + db().loja.nome + ': amanhã às ' + a.hora + ', ' + s.nome + ' com o ' + b.nome + '. Responda 1 para confirmar ou 2 para remarcar. 💈') + '" data-act="lembrar" data-id="' + a.id + '">' + ic('wa') + 'Lembrar</a>') + '</div>'; }).join('') + '<p class="note pad">' + (cfgM().lembrete24.ativo ? 'Lembretes automáticos ligados: saem sozinhos às 18h e a resposta "1" já confirma o horário.' : 'Lembretes automáticos desligados (Ajustes → Mensagens). Use o botão para avisar.') + '</p>' : '<p class="vazio">Nenhum horário amanhã.</p>') + '</section>';
     return h;
   }
   function kpi(r, v, d, tom) { return '<div class="kpi' + (tom ? ' ' + tom : '') + '"><span>' + r + '</span><b>' + v + '</b><small>' + d + '</small></div>'; }
@@ -387,6 +435,10 @@
       cfgNum('descontoPix', 'Desconto para quem paga tudo antes', c.descontoPix, '%') + cfgNum('sinal', 'Valor do sinal', c.sinal, 'R$') + cfgNum('horasCancelar', 'Cancelamento com crédito até', c.horasCancelar, 'h antes') + cfgNum('sinalFaltas', 'Sinal obrigatório depois de', c.sinalFaltas, 'faltas') +
       cfgSw('permitirLocal', 'Permitir "pagar na barbearia"', c.permitirLocal) + cfgSw('sinalNovos', 'Pedir sinal na primeira visita', c.sinalNovos) +
       '<label class="cfg-l"><span>Chave Pix da barbearia</span><input data-cfg="chave" value="' + esc(c.chave) + '"></label></div></section>';
+    { const M = cfgM(), ult = (db().mensagens || []).slice(0, 6), hojeN = (db().mensagens || []).filter((m) => new Date(m.em).toDateString() === new Date().toDateString()).length;
+      h += '<section class="card pad"><div class="ch0"><h2>' + ic('wa') + 'Mensagens automáticas no WhatsApp</h2><span class="note">' + hojeN + ' hoje</span></div><p class="note">O cliente recebe cada mensagem sozinho, sem ninguém da barbearia precisar mandar. Toque para editar o texto.</p><div class="msgs">' +
+        MSG_TIPOS.map((t) => '<div class="msg-t"><div class="msg-h"><div class="rb"><b>' + t[1] + '</b><small>' + t[2] + '</small></div><label class="sw"><input type="checkbox" data-msg="' + t[0] + '" data-k="ativo"' + (M[t[0]].ativo ? ' checked' : '') + ' aria-label="' + t[1] + '"><span></span></label></div><details><summary>Ver e editar o texto</summary><textarea rows="5" data-msg="' + t[0] + '" data-k="txt">' + esc(M[t[0]].txt) + '</textarea><small class="note">Use {nome}, {servico}, {barbeiro}, {data}, {hora}, {pagamento} e {link}.</small></details></div>').join('') + '</div>' +
+        '<h3 class="h3s">Últimas enviadas</h3>' + (ult.length ? '<ul class="log">' + ult.map((m) => '<li><span>' + new Date(m.em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Manaus' }) + '</span><div><b>' + esc(cli(m.cliente).nome) + '</b><small>' + esc(MSG_NOME[m.tipo] || m.tipo) + '</small></div><button class="lk" data-act="ver-msg" data-id="' + m.id + '">ver</button></li>').join('') + '</ul>' : '<p class="note">Nenhuma ainda.</p>') + '</section>'; }
     h += '<section class="card pad"><div class="ch0"><h2>' + ic('presente') + 'Cartão fidelidade</h2><label class="sw"><input type="checkbox" data-fid="ativo"' + (f.ativo ? ' checked' : '') + ' aria-label="Cartão fidelidade"><span></span></label></div><div class="cfg' + (f.ativo ? '' : ' off') + '"><label class="cfg-l"><span>A cada</span><span class="in-u"><input type="number" min="2" max="30" data-fid="meta" value="' + f.meta + '"><em>atendimentos</em></span></label><label class="cfg-l"><span>Prêmio</span><input data-fid="premio" value="' + esc(f.premio) + '"></label></div></section>';
     h += '<section class="card pad"><div class="ch0"><h2>' + ic('subir') + 'Trazer clientes do sistema atual</h2></div><p class="note">Envie uma planilha (CSV) com nome e telefone. Os clientes entram aqui prontos para receber lembretes e o link de agendamento.</p><div class="acts"><label class="btn">' + ic('subir') + 'Escolher arquivo CSV<input type="file" accept=".csv,text/csv" id="csv" hidden></label><button class="btn" data-act="csv-exemplo">Usar planilha de exemplo</button></div><div id="csv-res"></div></section>';
     h += '<section class="card"><div class="ch"><h2>Serviços</h2>' + (db().servicos.some((x) => x.precos) ? '<span class="note">preço por barbeiro</span>' : '') + '</div>' + db().servicos.map((s) => '<div class="svc"><label class="sw"><input type="checkbox" data-campo="ativo" data-id="' + s.id + '"' + (s.ativo ? ' checked' : '') + ' aria-label="Ativar ' + esc(s.nome) + '"><span></span></label><div class="rb"><b>' + esc(s.nome) + '</b><small>' + esc(s.desc) + '</small></div>' + (s.precos ? '<button class="btn sm" data-act="precos" data-id="' + s.id + '">' + tabelaCurta(s) + '</button></div>' : '<label class="mini"><span>R$</span><input type="number" min="0" step="5" data-campo="preco" data-id="' + s.id + '" value="' + s.preco + '"></label><label class="mini"><span>min</span><input type="number" min="15" step="15" data-campo="dur" data-id="' + s.id + '" value="' + s.dur + '"></label></div>')).join('') + '</section>';
@@ -409,7 +461,7 @@
       ['Faltou sem avisar', 'O sinal fica com a barbearia e aparece no caixa', '—'],
       ['Assinatura mensal (clube)', 'Sim, cobrada no Pix Automático', 'Tem assinaturas; Pix não é citado'],
       ['Preço diferente por barbeiro', 'Sim', 'Sim'],
-      ['Lembretes', 'WhatsApp, com confirmação por resposta', 'Lembretes automáticos; WhatsApp não é citado'],
+      ['Mensagens automáticas', 'WhatsApp: confirmação, lembretes, agradecimento, cancelamento e convite para voltar', 'Lembretes automáticos; WhatsApp não é citado'],
       ['Lista de espera', 'Sim, com aviso no WhatsApp', 'Sim'],
       ['Cartão fidelidade', 'Sim, a cada N atendimentos', 'Não descreve programa de pontos'],
       ['Onde o cliente agenda', 'Página só da sua barbearia', 'App que também é vitrine de outras barbearias'],
@@ -507,7 +559,7 @@
         }
         db().agendamentos.push(n); salvar();
         if (n.status === 'aguardando') { R.pend = n.id; R.via = 'pix'; R.passo = 6; render(); rolarAgendar(); iniciarRelogio(); }
-        else { R.feito = n.id; R.passo = 7; render(); rolarAgendar(); }
+        else { enviarMsg('confirmacao', n); salvar(); R.feito = n.id; R.passo = 7; render(); rolarAgendar(); }
         break;
       }
       case 'carteira': { a.disabled = true; a.innerHTML = '<i class="spin"></i> Confirmando no celular…'; const v = a.dataset.v; setTimeout(() => { confirmarPagamento(v); toast('Pago ' + viaTxt(v) + ' · horário confirmado'); }, 1300); break; }
@@ -529,15 +581,16 @@
         if (!confirm(txt)) break;
         ag.status = 'cancelado';
         if (ag.pago) { if (ok) c.credito = Math.round(((c.credito || 0) + ag.pago) * 100) / 100; else ag.retido = ag.pago; }
+        enviarMsg('cancelamento', ag, c, { credito: ag.pago && ok ? ag.pago : 0 });
         avisarFila(ag); salvar(ag.pago && ok ? 'Cancelado. ' + money(ag.pago) + ' de crédito para o próximo horário.' : 'Horário cancelado. A vaga voltou para a agenda.'); render.manter = true; render(); break;
       }
       case 'ag-dia': S.agDia = Dd.dia(Number(a.dataset.v), S.agDia); render.manter = true; render(); break;
       case 'ag-hoje': S.agDia = hoje(); render.manter = true; render(); break;
       case 'ag-abrir': folhaAg(ag); break;
       case 'confirmar': ag.status = 'confirmado'; salvar('Confirmado'); fecharFolha(); render.manter = true; render(); break;
-      case 'concluir': { const p = $('input[name="pagto"]:checked'), r = falta(ag); ag.status = 'concluido'; ag.pagto = ag.pagoTipo === 'clube' ? 'clube' : r ? (p ? p.value : 'pix') : 'antecipado'; salvar(r ? 'Atendido · recebido ' + money(r) : 'Atendido · já estava pago'); fecharFolha(); render.manter = true; render(); break; }
+      case 'concluir': { const p = $('input[name="pagto"]:checked'), r = falta(ag); ag.status = 'concluido'; ag.pagto = ag.pagoTipo === 'clube' ? 'clube' : r ? (p ? p.value : 'pix') : 'antecipado'; const mp = enviarMsg('pos', ag); salvar((r ? 'Atendido · recebido ' + money(r) : 'Atendido · já estava pago') + (mp ? ' · agradecimento enviado no WhatsApp' : '')); fecharFolha(); render.manter = true; render(); break; }
       case 'faltou': ag.status = 'faltou'; if (ag.pago) ag.retido = ag.pago; salvar(ag.pago ? 'Falta registrada · ' + money(ag.pago) + ' ficam com a barbearia' : 'Falta registrada'); fecharFolha(); render.manter = true; render(); break;
-      case 'cancelar': if (confirm('Cancelar este horário?' + (ag.pago ? ' O valor pago vira crédito do cliente.' : ''))) { ag.status = 'cancelado'; if (ag.pago) { const c = cli(ag.cliente); c.credito = Math.round(((c.credito || 0) + ag.pago) * 100) / 100; } avisarFila(ag); salvar('Cancelado. O horário ficou livre.'); fecharFolha(); render.manter = true; render(); } break;
+      case 'cancelar': if (confirm('Cancelar este horário?' + (ag.pago ? ' O valor pago vira crédito do cliente.' : ''))) { ag.status = 'cancelado'; if (ag.pago) { const c = cli(ag.cliente); c.credito = Math.round(((c.credito || 0) + ag.pago) * 100) / 100; } enviarMsg('cancelamento', ag, null, { credito: ag.pago || 0 }); avisarFila(ag); salvar('Cancelado. O horário ficou livre.'); fecharFolha(); render.manter = true; render(); } break;
       case 'lembrar': ag.lembrado = true; salvar(); setTimeout(() => { render.manter = true; render(); }, 300); break;
       case 'avisar-fila': { const e = (db().espera || []).find((x) => x.id === id); if (e) { e.avisado = Date.now(); salvar(); setTimeout(() => { render.manter = true; render(); }, 300); } break; }
       case 'encaixe': folhaEncaixe(); break;
@@ -550,6 +603,7 @@
       case 'assinar': folhaAssinar(plano(id)); break;
       case 'comparar': folhaComparar(); break;
       case 'precos': folhaPrecos(serv(id)); break;
+      case 'ver-msg': { const m = (db().mensagens || []).find((x) => x.id === id); if (m) folha('<h2>' + esc(MSG_NOME[m.tipo] || '') + '</h2><p class="note">Para ' + esc(cli(m.cliente).nome) + ' · ' + esc(cli(m.cliente).tel) + '</p>' + bolha(m)); break; }
       case 'csv-exemplo': { const r = importarCSV(CSV_EXEMPLO); $('#csv-res').innerHTML = resImport(r); break; }
       case 'restaurar': if (confirm('Voltar todos os dados fictícios ao início?')) { Dd.restaurar(); S.res = { passo: 1 }; toast('Dados restaurados'); render(); } break;
     }
@@ -589,6 +643,7 @@
     if (t.closest('form[data-form="encaixe"]') && ['servico', 'barbeiro', 'data'].indexOf(t.name) >= 0) slotsEncaixe();
     if (t.dataset.cfg) { const cfg = cfgP(), k = t.dataset.cfg; cfg[k] = t.type === 'checkbox' ? t.checked : t.type === 'number' ? Math.max(0, Number(t.value) || 0) : t.value.trim(); salvar('Ajuste de pagamento salvo'); render.manter = true; render(); return; }
     if (t.dataset.fid) { const f = cfgF(), k = t.dataset.fid; f[k] = t.type === 'checkbox' ? t.checked : t.type === 'number' ? Math.max(2, Number(t.value) || 10) : t.value.trim(); salvar('Ajuste de fidelidade salvo'); render.manter = true; render(); return; }
+    if (t.dataset.msg) { const m = cfgM()[t.dataset.msg]; if (t.dataset.k === 'ativo') m.ativo = t.checked; else m.txt = t.value; salvar('Mensagem salva'); return; }
     if (t.dataset.pb) {
       const s = serv(t.dataset.s), bid = t.dataset.b, cur = s.precos[bid];
       if (t.dataset.pb === 'on') { if (t.checked) s.precos[bid] = cur || [s.preco, s.dur]; else if (Object.keys(s.precos).length > 1) delete s.precos[bid]; else { t.checked = true; toast('Pelo menos um barbeiro precisa fazer o serviço.'); return; } }
@@ -608,6 +663,7 @@
 
   /* horários "aguardando Pix" de sessões antigas que passaram do prazo voltam para a agenda */
   db().agendamentos.forEach((a) => { if (a.status === 'aguardando' && (!a.expira || a.expira < Date.now())) { a.status = 'cancelado'; a.motivo = 'pagamento não concluído'; } }); Dd.salvar();
+  cfgM(); semearMsgs();
   document.title = db().loja.nome + ' · Agendamento';
   render();
   setInterval(() => { if (S.modo === 'painel' && S.tab === 'agenda' && !$('.sheet-bg')) { render.manter = true; render(); } }, 60000);

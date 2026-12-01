@@ -46,3 +46,9 @@ Endereço: `/mrkarol`. Também funciona com `?b=mrkarol`.
 - Cada barbeiro tem seu próprio preço e duração para o mesmo serviço. Em Ajustes → Serviços → "editar", dá para mudar o preço de cada um ou desligar quem não faz o serviço.
 - Clientes, agenda, caixa, avaliações, plano do Clube, telefone e chave Pix são fictícios.
 - Os dados dessa versão ficam guardados separados da demonstração da "Barbearia Corte Fino".
+
+## Mensagens automáticas no WhatsApp
+
+O cliente recebe seis mensagens automáticas: confirmação do agendamento (com o pagamento), lembrete na véspera, lembrete 2 horas antes, agradecimento com pedido de avaliação, aviso de cancelamento (com o crédito, se houver) e convite para voltar.
+
+Cada uma pode ser ligada, desligada e ter o texto editado em Ajustes → Mensagens. Na demonstração, as mensagens aparecem na tela e ficam no histórico. Na versão real, saem pela API oficial do WhatsApp (WhatsApp Cloud API, da Meta).
