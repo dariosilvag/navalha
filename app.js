@@ -57,7 +57,7 @@
     cal: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M12 13v4M10 15h4"/>', volta: '<path d="M4 12a8 8 0 1 0 2.4-5.7L4 8.5"/><path d="M4 4v4.5h4.5"/>',
     pix: '<path d="M12 2.8l3.4 3.4-3.4 3.4-3.4-3.4zM12 14.4l3.4 3.4-3.4 3.4-3.4-3.4zM2.8 12l3.4-3.4L9.6 12l-3.4 3.4zM14.4 12l3.4-3.4 3.4 3.4-3.4 3.4z"/>', cartao: '<rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M3 10h18M7 15h4"/>',
     escudo: '<path d="M12 3l7.5 3v5.5c0 4.6-3.2 8.4-7.5 9.5-4.3-1.1-7.5-4.9-7.5-9.5V6z"/><path d="M8.8 12.2l2.2 2.2 4.3-4.4"/>', copiar: '<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"/>',
-    presente: '<rect x="3.5" y="8" width="17" height="4" rx="1"/><path d="M5 12v8.5h14V12M12 8v12.5M12 8c-1.5-3.5-5.5-4-5.5-1.5S10 8 12 8zm0 0c1.5-3.5 5.5-4 5.5-1.5S14 8 12 8z"/>', fila: '<path d="M4 6h16M4 12h10M4 18h7"/><circle cx="18" cy="17" r="3"/>', celular: '<rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18.5h3"/>', subir: '<path d="M12 16V4M7 9l5-5 5 5M5 20h14"/>'
+    presente: '<rect x="3.5" y="8" width="17" height="4" rx="1"/><path d="M5 12v8.5h14V12M12 8v12.5M12 8c-1.5-3.5-5.5-4-5.5-1.5S10 8 12 8zm0 0c1.5-3.5 5.5-4 5.5-1.5S14 8 12 8z"/>', fila: '<path d="M4 6h16M4 12h10M4 18h7"/><circle cx="18" cy="17" r="3"/>', celular: '<rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18.5h3"/>', sol: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>', lua: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>', subir: '<path d="M12 16V4M7 9l5-5 5 5M5 20h14"/>'
   };
   const ic = (n, c) => '<svg class="i' + (c ? ' ' + c : '') + '" viewBox="0 0 24 24" aria-hidden="true">' + (P[n] || '') + '</svg>';
   const av = (b, g) => '<span class="av' + (g ? ' g' : '') + '" style="background:' + b.cor + '">' + esc(b.nome[0]) + '</span>';
@@ -438,8 +438,9 @@
   const CSV_EXEMPLO = 'Nome;Telefone;Último atendimento\nAlexandre Pimenta;(92) 98800-1001;12/09/2026\nBernardo Queiroga;(92) 98800-1002;03/10/2026\nCláudio Rangel;(92) 98800-1003;28/08/2026\nDênis Albuquerque;(92) 98800-1004;15/10/2026\nEverton Sampaio;(92) 98800-1005;01/11/2026\nFrancisco Holanda;(92) 98800-1006;20/07/2026';
 
   /* ================================================================ ESTRUTURA ================================================================ */
+  const escuro = () => document.documentElement.dataset.tema === 'escuro';
   function topo() {
-    return '<header class="hdr"><div class="in"><div class="marca">' + window.NV_LOGO + '<b>Navalha</b></div><div class="modo" role="tablist" aria-label="Escolha o lado">' +
+    return '<header class="hdr"><div class="in"><div class="marca">' + window.NV_LOGO + '<b>Navalha</b></div><button class="tema" data-act="tema" aria-label="' + (escuro() ? 'Usar modo claro' : 'Usar modo escuro') + '" title="' + (escuro() ? 'Modo claro' : 'Modo escuro') + '">' + ic(escuro() ? 'sol' : 'lua') + '</button><div class="modo" role="tablist" aria-label="Escolha o lado">' +
       '<button role="tab" data-act="modo" data-v="cliente" aria-selected="' + (S.modo === 'cliente') + '">' + ic('cal') + '<span>Agendar</span></button><button role="tab" data-act="modo" data-v="painel" aria-selected="' + (S.modo === 'painel') + '">' + ic('loja') + '<span>Painel da barbearia</span></button></div></div></header>';
   }
   function folha(html) {
@@ -483,6 +484,7 @@
       case 'modo': S.modo = a.dataset.v; if (S.modo === 'painel') S.agDia = hoje(); render(); window.scrollTo(0, 0); break;
       case 'tab': fecharFolha(); S.tab = a.dataset.t; S.busca = ''; render(); window.scrollTo(0, 0); break;
       case 'fechar': fecharFolha(); break;
+      case 'tema': { const t = escuro() ? 'claro' : 'escuro'; document.documentElement.dataset.tema = t; try { localStorage.setItem('nv.tema', t); } catch (e) { /* ok */ } render.manter = true; render(); break; }
       case 'r-serv': S.res = { passo: 2, servico: id, nome: R.nome, tel: R.tel }; render(); rolarAgendar(); break;
       case 'r-barb': R.barbeiro = id; R.barbeiroFinal = ''; R.passo = 3; R.data = ''; render(); rolarAgendar(); break;
       case 'r-dia': R.data = a.dataset.v; render.manter = true; render(); break;
