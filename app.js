@@ -6,6 +6,8 @@
   'use strict';
   const Dd = window.Dados; Dd.carregar();
   const db = () => Dd.db;
+  const COR_EQ = { b1: '#171513', b2: '#6A635B', b3: '#9C7023' };
+  Dd.db.equipe.forEach((b) => { if (COR_EQ[b.id]) b.cor = COR_EQ[b.id]; });
   const S = { modo: 'cliente', tab: 'agenda', res: { passo: 1 }, agDia: Dd.hoje(), busca: '', filtroCli: 'todos', caixaPer: 'mes' };
   try { const o = JSON.parse(sessionStorage.getItem('nv.s') || '{}'); if (o.modo) S.modo = o.modo; if (o.tab) S.tab = o.tab; } catch (e) { /* ok */ }
   if (['servicos', 'avaliacoes'].indexOf(S.tab) >= 0) S.tab = 'ajustes';
@@ -56,9 +58,9 @@
 
   const CAPA = '<svg viewBox="0 0 400 170" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="cg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2A2622"/><stop offset="1" stop-color="#141210"/></linearGradient></defs><rect width="400" height="170" fill="url(#cg)"/>' +
     '<rect x="70" y="40" width="260" height="130" fill="#221E1A"/><rect x="70" y="40" width="260" height="26" fill="#C8963E"/><text x="200" y="58" text-anchor="middle" font-family="Georgia,serif" font-size="15" font-weight="700" fill="#141210" letter-spacing="3">BARBEARIA</text>' +
-    '<rect x="88" y="80" width="105" height="90" fill="#3B5266" opacity=".55"/><rect x="207" y="80" width="105" height="90" fill="#3B5266" opacity=".55"/><rect x="88" y="80" width="105" height="90" fill="none" stroke="#C8963E" stroke-width="2"/><rect x="207" y="80" width="105" height="90" fill="none" stroke="#C8963E" stroke-width="2"/>' +
-    '<g transform="translate(118 108)"><rect x="0" y="22" width="44" height="8" rx="2" fill="#7A2E2E"/><rect x="6" y="2" width="32" height="22" rx="6" fill="#9C3A3A"/><rect x="18" y="30" width="8" height="24" fill="#888"/></g><g transform="translate(238 108)"><rect x="0" y="22" width="44" height="8" rx="2" fill="#7A2E2E"/><rect x="6" y="2" width="32" height="22" rx="6" fill="#9C3A3A"/><rect x="18" y="30" width="8" height="24" fill="#888"/></g>' +
-    [40, 346].map((x) => '<g transform="translate(' + x + ' 60)"><rect x="0" y="0" width="14" height="100" rx="7" fill="#fff"/><path d="M0 10 14 0M0 30 14 20M0 50 14 40M0 70 14 60M0 90 14 80" stroke="#C0392B" stroke-width="5"/><path d="M0 20 14 10M0 40 14 30M0 60 14 50M0 80 14 70" stroke="#2D5FA8" stroke-width="5"/><rect x="-3" y="-6" width="20" height="8" rx="3" fill="#C8963E"/><rect x="-3" y="98" width="20" height="8" rx="3" fill="#C8963E"/></g>').join('') + '</svg>';
+    '<rect x="88" y="80" width="105" height="90" fill="#2E2925" opacity=".55"/><rect x="207" y="80" width="105" height="90" fill="#2E2925" opacity=".55"/><rect x="88" y="80" width="105" height="90" fill="none" stroke="#C8963E" stroke-width="2"/><rect x="207" y="80" width="105" height="90" fill="none" stroke="#C8963E" stroke-width="2"/>' +
+    '<g transform="translate(118 108)"><rect x="0" y="22" width="44" height="8" rx="2" fill="#2E2925"/><rect x="6" y="2" width="32" height="22" rx="6" fill="#3A342E"/><rect x="18" y="30" width="8" height="24" fill="#888"/></g><g transform="translate(238 108)"><rect x="0" y="22" width="44" height="8" rx="2" fill="#2E2925"/><rect x="6" y="2" width="32" height="22" rx="6" fill="#3A342E"/><rect x="18" y="30" width="8" height="24" fill="#888"/></g>' +
+    [40, 346].map((x) => '<g transform="translate(' + x + ' 60)"><rect x="0" y="0" width="14" height="100" rx="7" fill="#fff"/><path d="M0 10 14 0M0 30 14 20M0 50 14 40M0 70 14 60M0 90 14 80" stroke="#C8963E" stroke-width="5"/><path d="M0 20 14 10M0 40 14 30M0 60 14 50M0 80 14 70" stroke="#171513" stroke-width="5"/><rect x="-3" y="-6" width="20" height="8" rx="3" fill="#C8963E"/><rect x="-3" y="98" width="20" height="8" rx="3" fill="#C8963E"/></g>').join('') + '</svg>';
 
   /* ---------------- regras de pagamento, clube e fidelidade ---------------- */
   function usosClube(c) {
@@ -78,7 +80,7 @@
     if (cl && !cl.esgotado) out.push({ k: 'clube', tit: 'Incluso no seu ' + cl.p.nome, sub: (cl.p.limite ? 'Você usou ' + cl.u + ' de ' + cl.p.limite + ' este mês' : 'Plano ilimitado') + ' · nada a pagar', agora: 0 });
     if (cfg.ativo) {
       const tot = Math.round(s.preco * (1 - cfg.descontoPix / 100) * 100) / 100;
-      out.push({ k: 'total', tit: 'Pagar agora · ' + money(Math.max(0, tot - credito)), sub: (cfg.descontoPix ? 'Ganhe ' + cfg.descontoPix + '% de desconto (' + money(s.preco) + ' → ' + money(tot) + ')' : 'Já chega com tudo pago') + (credito ? ' · usa seu crédito de ' + money(Math.min(credito, tot)) : ''), agora: Math.max(0, tot - credito), desconto: s.preco - tot, tag: cfg.descontoPix ? cfg.descontoPix + '% off' : '' });
+      out.push({ k: 'total', tit: 'Pagar agora · ' + money(Math.max(0, tot - credito)), sub: (cfg.descontoPix ? cfg.descontoPix + '% de desconto (' + money(s.preco) + ' → ' + money(tot) + ') · Pix, cartão, Apple Pay ou Google Pay' : 'Pix, cartão, Apple Pay ou Google Pay') + (credito ? ' · usa seu crédito de ' + money(Math.min(credito, tot)) : ''), agora: Math.max(0, tot - credito), desconto: s.preco - tot, tag: cfg.descontoPix ? cfg.descontoPix + '% off' : '' });
       if (cfg.sinal && cfg.sinal < s.preco) out.push({ k: 'sinal', tit: 'Pagar só o sinal · ' + money(Math.max(0, cfg.sinal - credito)), sub: 'O resto (' + money(s.preco - cfg.sinal) + ') você paga na barbearia', agora: Math.max(0, cfg.sinal - credito) });
     }
     let motivo = '';
@@ -106,7 +108,7 @@
     const L = db().loja, R = S.res, ab = aberto(), nm = notaMedia(), cfg = cfgP();
     const meus = db().agendamentos.filter((a) => a.meu && ['cancelado', 'aguardando'].indexOf(a.status) < 0 && a.data >= hoje()).sort((a, b) => (a.data + a.hora < b.data + b.hora ? -1 : 1));
     let h = '<div class="capa">' + CAPA + '<div class="capa-tx"><h1>' + esc(L.nome) + '</h1><p>' + estrelas(nm) + ' <b>' + nm.toFixed(1).replace('.', ',') + '</b> · ' + db().avaliacoes.length + ' avaliações</p></div></div>';
-    h += '<div class="loja-info"><span class="' + (ab.ab ? 'ab' : 'fe') + '">' + ic('relogio') + ab.txt + '</span><span>' + ic('pin') + esc(L.end) + '</span>' + (cfg.ativo ? '<span class="pg">' + ic('pix') + 'Pague no Pix ao agendar' + (cfg.descontoPix ? ' e ganhe ' + cfg.descontoPix + '%' : '') + '</span>' : '') + '</div>';
+    h += '<div class="loja-info"><span class="' + (ab.ab ? 'ab' : 'fe') + '">' + ic('relogio') + ab.txt + '</span><span>' + ic('pin') + esc(L.end) + '</span>' + (cfg.ativo ? '<span class="pg">' + ic('pix') + 'Pague ao agendar: Pix, cartão, Apple Pay ou Google Pay' + '</span>' : '') + '</div>';
     if (meus.length) h += '<section class="card"><div class="ch"><h2>Seus horários</h2></div>' + meus.map((a) => '<div class="meu"><div><b>' + esc(serv(a.servico).nome) + ' com ' + esc(barb(a.barbeiro).nome) + '</b><small>' + diaLongo(a.data) + ' às ' + a.hora + '</small><small class="pgs">' + rotuloPag(a) + '</small></div><button class="btn sm" data-act="cancelar-meu" data-id="' + a.id + '">Cancelar</button></div>').join('') + '</section>';
     h += '<section class="card book" id="agendar"><div class="passos">' + ['Serviço', 'Profissional', 'Horário', 'Pagamento'].map((t, i) => { const p = Math.min(R.passo, 4), fim = R.passo === 7; return '<span class="' + (p === i + 1 && !fim ? 'on' : p > i + 1 || fim ? 'feito' : '') + '"><i>' + (p > i + 1 || fim ? ic('ok') : i + 1) + '</i>' + t + '</span>'; }).join('') + '</div>' + passo() + '</section>';
     if (db().planos.length) h += '<section class="card clube-c"><div class="ch"><h2>' + ic('clube') + 'Clube ' + esc(L.nome.replace('Barbearia ', '')) + '</h2><span class="note">assinatura mensal</span></div><p class="note pad0">Pague uma vez por mês no Pix Automático e agende sem pagar nada na hora. Cancele quando quiser pelo app do seu banco.</p><div class="planos">' +
@@ -177,16 +179,14 @@
     const code = Dd.pix({ chave: cfg.chave, nome: cfg.recebedor, cidade: cfg.cidade, valor: a.cobrar, txid: 'NV' + a.id.toUpperCase(), info: s.nome + ' ' + br(a.data) + ' ' + a.hora });
     const rest = Math.max(0, Math.round(((a.expira || 0) - Date.now()) / 1000));
     let h = '<div class="pagar"><div class="pg-top"><span>Total a pagar agora</span><b>' + money(a.cobrar) + '</b><small>' + (a.pagoTipo === 'sinal' ? 'Sinal · o resto (' + money(a.preco - (cfg.sinal || 0)) + ') é pago na barbearia' : 'Serviço completo' + (a.desconto ? ' com ' + money(a.desconto) + ' de desconto' : '')) + '</small></div>' +
-      '<div class="seg2" role="tablist"><button role="tab" data-act="via" data-v="pix" aria-selected="' + (via === 'pix') + '">' + ic('pix') + 'Pix</button><button role="tab" data-act="via" data-v="cartao" aria-selected="' + (via === 'cartao') + '">' + ic('cartao') + 'Cartão</button><button role="tab" data-act="via" data-v="carteira" aria-selected="' + (via === 'carteira') + '">' + ic('celular') + 'Carteira</button></div>';
+      (function () { const ios = /iPhone|iPad|Macintosh/.test(navigator.userAgent), bts = [['applepay', 'Apple Pay'], ['googlepay', 'Google Pay']]; if (!ios) bts.reverse();
+        return '<div class="carteiras">' + bts.map((b) => '<button class="btn wal ' + b[0] + '" data-act="carteira" data-v="' + b[0] + '">Pagar com <b>' + b[1] + '</b></button>').join('') + '<p class="note c">Um toque e confirma com Face ID ou digital, sem digitar cartão.</p></div><div class="ou"><span>ou pague com</span></div>'; })() +
+      '<div class="seg2" role="tablist"><button role="tab" data-act="via" data-v="pix" aria-selected="' + (via === 'pix') + '">' + ic('pix') + 'Pix</button><button role="tab" data-act="via" data-v="cartao" aria-selected="' + (via === 'cartao') + '">' + ic('cartao') + 'Cartão</button></div>';
     if (via === 'pix') {
       h += '<div class="qr">' + window.QR.svg(code, '#171513') + '</div><p class="note c">Abra o app do seu banco, escolha <b>Pix → Ler QR Code</b> ou use o código abaixo.</p>' +
         '<div class="cc"><code id="pix-code">' + esc(code) + '</code><button class="btn sm" data-act="copiar">' + ic('copiar') + 'Copiar código</button></div>' +
         '<div class="aguarda"><i class="spin"></i><span><b>Aguardando o pagamento…</b><small>O horário fica reservado para você por <b id="tempo">' + Math.floor(rest / 60) + ':' + Dd.pad(rest % 60) + '</b></small></span></div>' +
         '<button class="btn primary block" data-act="simular-pago">Simular pagamento recebido</button><p class="note c">Demonstração: a chave Pix é fictícia e nenhum valor é cobrado. Na versão real, a confirmação chega sozinha em segundos.</p>';
-    } else if (via === 'carteira') {
-      const ios = /iPhone|iPad|Macintosh/.test(navigator.userAgent), bts = [['applepay', 'Apple Pay'], ['googlepay', 'Google Pay']];
-      if (!ios) bts.reverse();
-      h += '<div class="carteiras">' + bts.map((b) => '<button class="btn wal ' + b[0] + '" data-act="carteira" data-v="' + b[0] + '">Pagar com <b>' + b[1] + '</b></button>').join('') + '</div><p class="note c">Um toque e confirma com Face ID, digital ou senha do celular. Sem digitar cartão.</p><p class="note c">Demonstração: nada é cobrado. Na versão real, aparece só a carteira que o celular do cliente tem.</p>';
     } else {
       h += '<form class="cartao" data-form="cartao"><label class="f"><span>Número do cartão</span><input name="num" inputmode="numeric" value="4242 4242 4242 4242" autocomplete="off"></label><div class="fg"><label class="f w6"><span>Validade</span><input name="val" value="12/30"></label><label class="f w6"><span>CVV</span><input name="cvv" value="123" inputmode="numeric"></label></div><label class="f"><span>Nome no cartão</span><input name="nome" value="' + esc((S.res.nome || '').toUpperCase()) + '"></label><button class="btn primary block">Pagar ' + money(a.cobrar) + '</button><p class="note c">Cartão de teste: nada é cobrado nesta demonstração.</p></form>';
     }

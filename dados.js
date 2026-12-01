@@ -30,9 +30,9 @@
   ];
   /* dias: 0 = domingo … 6 = sábado; almoço sem atendimento */
   const EQUIPE = [
-    { id: 'b1', nome: 'Léo', apelido: 'Léo Navalha', cor: '#C8963E', comissao: 50, dias: [1, 2, 3, 4, 5, 6], ini: '09:00', fim: '19:00', almoco: ['12:00', '13:00'], esp: 'Degradê e navalhado', nota: 4.9 },
-    { id: 'b2', nome: 'Caio', apelido: 'Caio', cor: '#4F8CC9', comissao: 45, dias: [1, 2, 3, 4, 5, 6], ini: '10:00', fim: '20:00', almoco: ['13:00', '14:00'], esp: 'Barba e pigmentação', nota: 4.8 },
-    { id: 'b3', nome: 'Davi', apelido: 'Davi', cor: '#5FA36A', comissao: 40, dias: [2, 3, 4, 5, 6], ini: '09:00', fim: '18:00', almoco: ['12:00', '13:00'], esp: 'Corte social e infantil', nota: 4.7 }
+    { id: 'b1', nome: 'Léo', apelido: 'Léo Navalha', cor: '#171513', comissao: 50, dias: [1, 2, 3, 4, 5, 6], ini: '09:00', fim: '19:00', almoco: ['12:00', '13:00'], esp: 'Degradê e navalhado', nota: 4.9 },
+    { id: 'b2', nome: 'Caio', apelido: 'Caio', cor: '#6A635B', comissao: 45, dias: [1, 2, 3, 4, 5, 6], ini: '10:00', fim: '20:00', almoco: ['13:00', '14:00'], esp: 'Barba e pigmentação', nota: 4.8 },
+    { id: 'b3', nome: 'Davi', apelido: 'Davi', cor: '#9C7023', comissao: 40, dias: [2, 3, 4, 5, 6], ini: '09:00', fim: '18:00', almoco: ['12:00', '13:00'], esp: 'Corte social e infantil', nota: 4.7 }
   ];
   const NOMES = ['André Luiz Souza', 'Bruno Carvalho', 'Carlos Eduardo Lima', 'Diego Fernandes', 'Eduardo Martins', 'Felipe Araújo', 'Gabriel Rocha', 'Henrique Costa', 'Igor Almeida', 'João Pedro Silva', 'Kauã Ribeiro', 'Lucas Moreira', 'Matheus Barbosa', 'Nicolas Pinto', 'Otávio Ramos', 'Paulo Vitor Dias', 'Rafael Teixeira', 'Samuel Freitas', 'Thiago Cardoso', 'Vinícius Gomes', 'Wesley Nunes', 'Yuri Campos', 'Arthur (filho do Diego)', 'Renan Batista', 'Marcos Antônio Reis', 'Gustavo Lopes', 'Leandro Prado', 'Rodrigo Mendes'];
 
