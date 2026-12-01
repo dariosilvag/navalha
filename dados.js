@@ -3,7 +3,7 @@
    então sempre há agenda cheia hoje, lembretes para amanhã e histórico de caixa. Nomes e telefones são inventados. */
 (function (root) {
   'use strict';
-  const CHAVE = 'nv.db', VERSAO = 4, TZ = 'America/Manaus';
+  const CHAVE = 'nv.db', VERSAO = 5, TZ = 'America/Manaus';
   const pad = (n) => String(n).padStart(2, '0');
   const agoraTZ = () => { const p = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date()); const g = (t) => p.find((x) => x.type === t).value; return { data: g('year') + '-' + g('month') + '-' + g('day'), min: (Number(g('hour')) % 24) * 60 + Number(g('minute')) }; };
   const hoje = () => agoraTZ().data;
@@ -77,6 +77,29 @@
       });
     }
     for (let k = -42; k <= 6; k++) preencheDia(dia(k));
+
+    /* Clube (assinatura mensal cobrada pelo Pix Automático) */
+    const planos = [
+      { id: 'p1', nome: 'Clube Corte', preco: 79, desc: '2 cortes por mês', servicos: ['s1', 's4'], limite: 2 },
+      { id: 'p2', nome: 'Clube Barba Feita', preco: 119, desc: '2 combos corte + barba por mês', servicos: ['s1', 's2', 's3', 's4'], limite: 2 },
+      { id: 'p3', nome: 'Clube Ilimitado', preco: 169, desc: 'Corte e barba à vontade', servicos: ['s1', 's2', 's3', 's4', 's5'], limite: 0 }
+    ];
+    const assinantes = clientes.slice(0, 90).filter(() => r() < .42).slice(0, 38);
+    assinantes.forEach((c, i) => {
+      const p = planos[i % 7 < 3 ? 0 : i % 7 < 6 ? 1 : 2], desde = dia(-Math.floor(20 + r() * 300));
+      c.clube = { plano: p.id, desde, dia: Number(desde.slice(8)) > 28 ? 28 : Number(desde.slice(8)), status: i === 5 || i === 17 ? 'pendente' : 'ativo' };
+    });
+    /* pagamentos: parte de quem agenda online já paga no Pix (total com desconto ou só o sinal); assinantes usam o Clube */
+    ags.forEach((a) => {
+      const c = clientes.find((x) => x.id === a.cliente);
+      const p = c.clube && planos.find((x) => x.id === c.clube.plano);
+      if (p && p.servicos.indexOf(a.servico) >= 0 && c.clube.status === 'ativo') { a.pagoTipo = 'clube'; a.pago = 0; if (a.status === 'concluido') a.pagto = 'clube'; return; }
+      if (a.origem !== 'online') return;
+      const x = r();
+      if (x < .42) { a.pagoTipo = 'total'; a.desconto = Math.round(a.preco * .05 * 100) / 100; a.pago = a.preco - a.desconto; a.pagoVia = r() < .82 ? 'pix' : 'cartao'; if (a.status === 'concluido') a.pagto = 'antecipado'; }
+      else if (x < .72) { a.pagoTipo = 'sinal'; a.pago = 20; a.pagoVia = 'pix'; }
+      if (a.status === 'faltou' && a.pago) a.retido = a.pago;
+    });
     const avaliacoes = [
       { id: 'r1', cliente: 'Felipe Araújo', nota: 5, txt: 'Melhor degradê que já fiz. O Léo é detalhista demais.', barbeiro: 'b1', data: dia(-2) },
       { id: 'r2', cliente: 'Henrique Costa', nota: 5, txt: 'Agendei pelo celular em 1 minuto e fui atendido na hora marcada.', barbeiro: 'b2', data: dia(-4) },
@@ -88,7 +111,11 @@
       { id: 'r8', cliente: 'Rafael Teixeira', nota: 5, txt: 'Pontual e caprichoso. Recomendo o combo corte + barba.', barbeiro: 'b2', data: dia(-23) }
     ];
     const loja = { nome: 'Barbearia Corte Fino', slogan: 'Tradição na navalha', end: 'Rua Exemplo, 250 · Centro · Manaus/AM', tel: '(92) 90000-4000', instagram: '@cortefino.demo', politicaFalta: 'Cancelamentos com até 2 h de antecedência. Duas faltas sem aviso pedem sinal de R$ 20 no próximo agendamento.' };
-    return { versao: VERSAO, criado: H, loja, servicos: SERVICOS.map((s) => Object.assign({ ativo: true }, s)), equipe: EQUIPE.map((b) => Object.assign({}, b)), clientes, agendamentos: ags, avaliacoes };
+    const config = {
+      pagamento: { ativo: true, sinal: 20, descontoPix: 5, sinalNovos: false, sinalFaltas: 2, permitirLocal: true, horasCancelar: 2, chave: 'pix@cortefino.demo', recebedor: 'BARBEARIA CORTE FINO', cidade: 'MANAUS' },
+      fidelidade: { ativo: true, meta: 10, premio: 'Corte grátis' }
+    };
+    return { versao: VERSAO, criado: H, loja, config, planos, servicos: SERVICOS.map((s) => Object.assign({ ativo: true }, s)), equipe: EQUIPE.map((b) => Object.assign({}, b)), clientes, agendamentos: ags, avaliacoes, pix: [] };
   }
 
   let db = null;
@@ -119,5 +146,14 @@
     }
     return out;
   }
-  root.Dados = { carregar, salvar, restaurar, get db() { return db; }, hoje, minAgora, dia, dsem, difDias, hm, mh, rid, livres, pad };
+  /* Pix "copia e cola" (BR Code estático do Banco Central): campos EMV + CRC16-CCITT */
+  function crc16(t) { let c = 0xFFFF; for (let i = 0; i < t.length; i++) { c ^= t.charCodeAt(i) << 8; for (let j = 0; j < 8; j++) c = c & 0x8000 ? ((c << 1) ^ 0x1021) & 0xFFFF : (c << 1) & 0xFFFF; } return c.toString(16).toUpperCase().padStart(4, '0'); }
+  const sem = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9 .@+_-]/g, '');
+  function pix(o) {
+    const f = (id, v) => id + String(v.length).padStart(2, '0') + v;
+    const conta = f('00', 'br.gov.bcb.pix') + f('01', o.chave) + (o.info ? f('02', sem(o.info).slice(0, 40)) : '');
+    let p = f('00', '01') + f('26', conta) + f('52', '0000') + f('53', '986') + (o.valor ? f('54', Number(o.valor).toFixed(2)) : '') + f('58', 'BR') + f('59', sem(o.nome).toUpperCase().slice(0, 25)) + f('60', sem(o.cidade).toUpperCase().slice(0, 15)) + f('62', f('05', sem(o.txid || '***').replace(/[^A-Za-z0-9]/g, '').slice(0, 25) || '***')) + '6304';
+    return p + crc16(p);
+  }
+  root.Dados = { carregar, salvar, restaurar, get db() { return db; }, hoje, minAgora, dia, dsem, difDias, hm, mh, rid, livres, pad, pix, crc16 };
 })(window);

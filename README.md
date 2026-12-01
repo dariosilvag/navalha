@@ -25,3 +25,15 @@ O que o cliente agenda aparece na hora no painel.
 ## Publicar e testar
 
 Vercel → importar o repositório → *Framework: Other*, sem build. Localmente: `python3 -m http.server 8080`.
+
+## Versão 2: pagamento no agendamento
+
+- O cliente escolhe entre pagar tudo agora (com desconto no Pix), pagar só o sinal ou pagar na barbearia. A barbearia decide as regras em Ajustes.
+- Formas de pagamento: Pix (QR Code e copia e cola), cartão, Apple Pay e Google Pay.
+- O horário fica reservado por 10 minutos enquanto o cliente paga.
+- Quem cancela no prazo recebe o valor como crédito. Quem falta perde o sinal, e o caixa mostra quanto foi recuperado.
+- Depois de N faltas, o cliente passa a precisar pagar sinal.
+- Clube de assinatura cobrado pelo Pix Automático.
+- Cartão fidelidade, lista de espera, importação de clientes por CSV e um comparativo com o Booksy.
+
+Tudo é simulado: a chave Pix é fictícia e nada é cobrado. A versão real precisa de um intermediador de pagamentos (PSP).
