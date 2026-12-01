@@ -6,7 +6,7 @@
   'use strict';
   const Dd = window.Dados; Dd.carregar();
   const db = () => Dd.db;
-  const COR_EQ = { b1: '#171513', b2: '#6A635B', b3: '#9C7023' };
+  const COR_EQ = { b1: '#171513', b2: '#6A635B', b3: '#9C7023', b4: '#3A342E' };
   Dd.db.equipe.forEach((b) => { if (COR_EQ[b.id]) b.cor = COR_EQ[b.id]; });
   const S = { modo: 'cliente', tab: 'agenda', res: { passo: 1 }, agDia: Dd.hoje(), busca: '', filtroCli: 'todos', caixaPer: 'mes' };
   try { const o = JSON.parse(sessionStorage.getItem('nv.s') || '{}'); if (o.modo) S.modo = o.modo; if (o.tab) S.tab = o.tab; } catch (e) { /* ok */ }
@@ -32,10 +32,16 @@
   const durTxt = (m) => (m >= 60 ? Math.floor(m / 60) + 'h' + (m % 60 ? ' ' + (m % 60) + 'min' : '') : m + ' min');
   function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 3000); }
   function salvar(msg) { Dd.salvar(); if (msg) toast(msg); }
-  const notaMedia = () => { const r = db().avaliacoes; return r.length ? (r.reduce((s, x) => s + x.nota, 0) / r.length) : 0; };
+  const notaMedia = () => { if (db().loja.nota) return db().loja.nota; const r = db().avaliacoes; return r.length ? (r.reduce((s, x) => s + x.nota, 0) / r.length) : 0; };
+  const nAval = () => db().loja.nAval || db().avaliacoes.length;
   const estrelas = (n) => '<span class="stars" aria-label="' + n + ' de 5">' + '★★★★★'.slice(0, Math.round(n)) + '<i>' + '★★★★★'.slice(0, 5 - Math.round(n)) + '</i></span>';
   const VIA = { pix: 'no Pix', cartao: 'no cartão', credito: 'com crédito', applepay: 'com Apple Pay', googlepay: 'com Google Pay' };
   const viaTxt = (v) => VIA[v] || 'no Pix';
+  /* preço e duração do serviço com aquele barbeiro (cada barbeiro pode ter sua tabela) */
+  const pr = (sid, bid) => Dd.precoDe(typeof sid === 'string' ? serv(sid) : sid, bid);
+  const faz = (sid, bid) => !!pr(sid, bid);
+  const faixa = (s) => { if (!s.precos) return money(s.preco); const v = Object.values(s.precos).map((x) => x[0]), a = Math.min(...v), b = Math.max(...v); return a === b ? money(a) : 'a partir de ' + money(a); };
+  const comPreco = (s, bid) => Object.assign({}, s, pr(s, bid) || {});
   const falta = (a) => (a.pagoTipo === 'clube' ? 0 : Math.max(0, a.preco - (a.desconto || 0) - (a.pago || 0)));
   const faltasDe = (cid) => db().agendamentos.filter((a) => a.cliente === cid && a.status === 'faltou').length;
   const minutosAte = (a) => Dd.difDias(hoje(), a.data) * 1440 + Dd.mh(a.hora) - Dd.minAgora();
@@ -107,7 +113,7 @@
   function viewCliente() {
     const L = db().loja, R = S.res, ab = aberto(), nm = notaMedia(), cfg = cfgP();
     const meus = db().agendamentos.filter((a) => a.meu && ['cancelado', 'aguardando'].indexOf(a.status) < 0 && a.data >= hoje()).sort((a, b) => (a.data + a.hora < b.data + b.hora ? -1 : 1));
-    let h = '<div class="capa">' + CAPA + '<div class="capa-tx"><h1>' + esc(L.nome) + '</h1><p>' + estrelas(nm) + ' <b>' + nm.toFixed(1).replace('.', ',') + '</b> · ' + db().avaliacoes.length + ' avaliações</p></div></div>';
+    let h = '<div class="capa">' + CAPA + '<div class="capa-tx"><h1>' + esc(L.nome) + '</h1><p>' + estrelas(nm) + ' <b>' + nm.toFixed(1).replace('.', ',') + '</b> · ' + nAval() + ' avaliações</p></div></div>';
     h += '<div class="loja-info"><span class="' + (ab.ab ? 'ab' : 'fe') + '">' + ic('relogio') + ab.txt + '</span><span>' + ic('pin') + esc(L.end) + '</span>' + (cfg.ativo ? '<span class="pg">' + ic('pix') + 'Pague ao agendar: Pix, cartão, Apple Pay ou Google Pay' + '</span>' : '') + '</div>';
     if (meus.length) h += '<section class="card"><div class="ch"><h2>Seus horários</h2></div>' + meus.map((a) => '<div class="meu"><div><b>' + esc(serv(a.servico).nome) + ' com ' + esc(barb(a.barbeiro).nome) + '</b><small>' + diaLongo(a.data) + ' às ' + a.hora + '</small><small class="pgs">' + rotuloPag(a) + '</small></div><button class="btn sm" data-act="cancelar-meu" data-id="' + a.id + '">Cancelar</button></div>').join('') + '</section>';
     h += '<section class="card book" id="agendar"><div class="passos">' + ['Serviço', 'Profissional', 'Horário', 'Pagamento'].map((t, i) => { const p = Math.min(R.passo, 4), fim = R.passo === 7; return '<span class="' + (p === i + 1 && !fim ? 'on' : p > i + 1 || fim ? 'feito' : '') + '"><i>' + (p > i + 1 || fim ? ic('ok') : i + 1) + '</i>' + t + '</span>'; }).join('') + '</div>' + passo() + '</section>';
@@ -118,7 +124,7 @@
     h += '<section class="card pad sobre"><h2>Funcionamento e regras</h2><ul>' + [1, 2, 3, 4, 5, 6, 0].map((d) => { const ts = db().equipe.filter((b) => b.dias.indexOf(d) >= 0); return '<li' + (d === Dd.dsem(hoje()) ? ' class="hj"' : '') + '><span>' + DSEML[d] + '</span><b>' + (ts.length ? Dd.hm(Math.min(...ts.map((b) => Dd.mh(b.ini)))) + ' às ' + Dd.hm(Math.max(...ts.map((b) => Dd.mh(b.fim)))) : 'fechado') + '</b></li>'; }).join('') + '</ul><p class="note">' + politicaTxt() + '</p></section>';
     return h;
   }
-  function economia(p) { const s1 = serv('s1'), s3 = serv('s3'); const base = p.id === 'p1' ? 2 * s1.preco : p.id === 'p2' ? 2 * s3.preco : 4 * s3.preco; return base > p.preco ? '<small class="eco">Economia de ' + money(base - p.preco) + (p.limite ? '' : ' indo 1× por semana') + '</small>' : ''; }
+  function economia(p) { const e = (p.ref || 0) - p.preco; return e > 0 ? '<small class="eco">Economia de ' + (db().servicos.some((x) => x.precos) ? 'até ' : '') + money(e) + (p.semana ? ' indo 1× por semana' : '') + '</small>' : ''; }
   function politicaTxt() { const c = cfgP(); return c.ativo ? 'Cancelou com pelo menos ' + c.horasCancelar + ' h de antecedência? O valor pago vira crédito na hora para o próximo horário. Faltas sem aviso: o sinal fica com a barbearia.' + (c.sinalFaltas ? ' Depois de ' + c.sinalFaltas + ' faltas, o agendamento pede sinal.' : '') : esc(db().loja.politicaFalta); }
   function rotuloPag(a) {
     if (a.pagoTipo === 'clube') return ic('clube') + 'Incluso no Clube';
@@ -128,12 +134,13 @@
   }
   function passo() {
     const R = S.res;
-    if (R.passo === 1) return '<div class="lista-serv">' + db().servicos.filter((s) => s.ativo).map((s) => '<button class="sv" data-act="r-serv" data-id="' + s.id + '"><div><b>' + esc(s.nome) + '</b><small>' + esc(s.desc) + '</small><small class="dur">' + ic('relogio') + durTxt(s.dur) + '</small></div><span class="pr">' + money(s.preco) + '</span></button>').join('') + '</div>';
+    if (R.passo === 1) return '<div class="lista-serv">' + db().servicos.filter((s) => s.ativo).map((s) => '<button class="sv" data-act="r-serv" data-id="' + s.id + '"><div><b>' + esc(s.nome) + '</b><small>' + esc(s.desc) + '</small><small class="dur">' + ic('relogio') + durTxt(s.dur) + '</small></div><span class="pr">' + faixa(s) + '</span></button>').join('') + '</div>';
     const s = serv(R.servico);
-    const resumo = '<div class="resumo"><span>' + esc(s.nome) + ' · ' + money(s.preco) + '</span>' + (R.barbeiro ? '<span>' + (R.barbeiro === 'qualquer' && !R.barbeiroFinal ? 'Sem preferência' : esc(barb(R.barbeiroFinal || R.barbeiro).nome)) + '</span>' : '') + (R.hora ? '<span>' + br(R.data) + ' às ' + R.hora + '</span>' : '') + (R.passo < 6 ? '<button class="lk" data-act="r-volta">' + ic('voltar') + 'Voltar</button>' : '') + '</div>';
+    const bAtual = R.barbeiroFinal || (R.barbeiro !== 'qualquer' && R.barbeiro), sAt = bAtual ? comPreco(s, bAtual) : null;
+    const resumo = '<div class="resumo"><span>' + esc(s.nome) + ' · ' + (sAt ? money(sAt.preco) : faixa(s)) + '</span>' + (R.barbeiro ? '<span>' + (R.barbeiro === 'qualquer' && !R.barbeiroFinal ? 'Sem preferência' : esc(barb(R.barbeiroFinal || R.barbeiro).nome)) + '</span>' : '') + (R.hora ? '<span>' + br(R.data) + ' às ' + R.hora + '</span>' : '') + (R.passo < 6 ? '<button class="lk" data-act="r-volta">' + ic('voltar') + 'Voltar</button>' : '') + '</div>';
     if (R.passo === 2) {
       return resumo + '<div class="lista-bar"><button class="bb" data-act="r-barb" data-id="qualquer"><span class="av g qq">' + ic('clientes') + '</span><div><b>Sem preferência</b><small>O primeiro horário livre</small></div></button>' +
-        db().equipe.map((b) => { const prox = proxLivre(b.id, s.dur); return '<button class="bb" data-act="r-barb" data-id="' + b.id + '">' + av(b, true) + '<div><b>' + esc(b.nome) + '</b><small>' + esc(b.esp) + ' · ★ ' + b.nota.toFixed(1).replace('.', ',') + '</small><small class="lv">' + (prox ? 'Próximo livre: ' + (prox.data === hoje() ? 'hoje' : prox.data === Dd.dia(1) ? 'amanhã' : DSEM[Dd.dsem(prox.data)] + ' ' + br(prox.data)) + ' às ' + prox.hora : 'Sem horários') + '</small></div></button>'; }).join('') + '</div>';
+        db().equipe.filter((b) => faz(s, b.id)).map((b) => { const pb = pr(s, b.id), prox = proxLivre(b.id, pb.dur); return '<button class="bb" data-act="r-barb" data-id="' + b.id + '">' + av(b, true) + '<div><b>' + esc(b.nome) + '</b><small>' + esc(b.esp) + ' · ★ ' + b.nota.toFixed(1).replace('.', ',') + '</small><small class="pb">' + money(pb.preco) + ' · ' + durTxt(pb.dur) + '</small><small class="lv">' + (prox ? 'Próximo livre: ' + (prox.data === hoje() ? 'hoje' : prox.data === Dd.dia(1) ? 'amanhã' : DSEM[Dd.dsem(prox.data)] + ' ' + br(prox.data)) + ' às ' + prox.hora : 'Sem horários') + '</small></div></button>'; }).join('') + '</div>';
     }
     if (R.passo === 3) {
       const dias = Array.from({ length: 14 }, (_, i) => Dd.dia(i));
@@ -150,10 +157,10 @@
         demoDica() + '<button class="btn primary block">Continuar</button></form>';
     }
     if (R.passo === 5) {
-      const c = db().clientes.find((x) => dig(x.tel) === dig(R.tel)), ops = opcoes(c, s), b = barb(R.barbeiroFinal || R.barbeiro);
+      const b = barb(R.barbeiroFinal || R.barbeiro), sp = comPreco(s, b.id), c = db().clientes.find((x) => dig(x.tel) === dig(R.tel)), ops = opcoes(c, sp);
       if (!R.op || !ops.some((o) => o.k === R.op && !o.bloqueado)) R.op = (ops.find((o) => !o.bloqueado) || {}).k;
       const sel = ops.find((x) => x.k === R.op) || {};
-      return resumo + '<div class="conf"><div class="conf-c">' + av(b, true) + '<div><b>' + esc(s.nome) + ' com ' + esc(b.nome) + '</b><small>' + diaLongo(R.data) + ' · ' + R.hora + ' às ' + Dd.hm(Dd.mh(R.hora) + s.dur) + '</small><small>' + esc(primeiro(R.nome)) + ' · ' + esc(R.tel) + '</small></div></div>' +
+      return resumo + '<div class="conf"><div class="conf-c">' + av(b, true) + '<div><b>' + esc(s.nome) + ' com ' + esc(b.nome) + '</b><small>' + diaLongo(R.data) + ' · ' + R.hora + ' às ' + Dd.hm(Dd.mh(R.hora) + sp.dur) + '</small><small>' + esc(primeiro(R.nome)) + ' · ' + esc(R.tel) + '</small></div></div>' +
         (c && c.credito ? '<p class="credito">' + ic('ok') + 'Você tem <b>' + money(c.credito) + '</b> de crédito de um cancelamento.</p>' : '') +
         '<fieldset class="ops"><legend>Como prefere pagar?</legend>' + ops.map((o) => '<label class="op' + (o.bloqueado ? ' bloq' : '') + '"><input type="radio" name="op" value="' + o.k + '"' + (R.op === o.k ? ' checked' : '') + (o.bloqueado ? ' disabled' : '') + ' data-act="r-op"><span class="op-b"><b>' + esc(o.tit) + (o.tag ? '<em>' + o.tag + '</em>' : '') + '</b><small>' + esc(o.sub) + '</small></span></label>').join('') + '</fieldset>' +
         '<p class="note pol">' + ic('escudo') + '<span>' + politicaTxt() + '</span></p><button class="btn primary block" data-act="r-pagar">' + (sel.agora ? 'Ir para o pagamento · ' + money(sel.agora) : 'Confirmar agendamento') + '</button></div>';
@@ -195,9 +202,9 @@
   }
   function proxLivre(bid, dur) { for (let i = 0; i < 14; i++) { const d = Dd.dia(i), l = Dd.livres(bid, d, Math.ceil(dur / 15) * 15); if (l.length) return { data: d, hora: l[0] }; } return null; }
   function slots(data) {
-    const R = S.res, dur = Math.ceil(serv(R.servico).dur / 15) * 15;
-    if (R.barbeiro !== 'qualquer') return Dd.livres(R.barbeiro, data, dur).map((h) => ({ hora: h, b: R.barbeiro }));
-    const m = {}; db().equipe.forEach((b) => Dd.livres(b.id, data, dur).forEach((h) => { if (!m[h]) m[h] = b.id; }));
+    const R = S.res, d15 = (bid) => Math.ceil(pr(R.servico, bid).dur / 15) * 15;
+    if (R.barbeiro !== 'qualquer') return faz(R.servico, R.barbeiro) ? Dd.livres(R.barbeiro, data, d15(R.barbeiro)).map((h) => ({ hora: h, b: R.barbeiro })) : [];
+    const m = {}; db().equipe.filter((b) => faz(R.servico, b.id)).forEach((b) => Dd.livres(b.id, data, d15(b.id)).forEach((h) => { if (!m[h]) m[h] = b.id; }));
     return Object.keys(m).sort().map((h) => ({ hora: h, b: m[h] }));
   }
   function ics(a) {
@@ -248,7 +255,7 @@
     let h = '<div class="tit row2"><div><div class="kicker">Painel da barbearia</div><h1>Agenda</h1></div><button class="btn primary" data-act="encaixe">' + ic('mais') + 'Encaixe</button></div>';
     h += '<div class="dnav"><button class="btn ico" data-act="ag-dia" data-v="-1" aria-label="Dia anterior">' + ic('voltar') + '</button><div class="dnav-t"><b>' + diaLongo(d, true) + '</b>' + (d !== hoje() ? '<button class="lk" data-act="ag-hoje">ir para hoje</button>' : '') + '</div><button class="btn ico" data-act="ag-dia" data-v="1" aria-label="Próximo dia">' + ic('prox') + '</button></div>';
     h += '<div class="kpis">' + kpi('Agendados', ags.length, feitos.length + ' atendidos') + kpi('Previsto no dia', money(fat), money(antecip) + ' já pagos online', 'ok') + kpi('Horários livres', livresN ? '~' + Math.round(livresN / 2) : 0, 'de 30 min', livresN ? '' : 'warn') + kpi('Faltas', ags.filter((a) => a.status === 'faltou').length, retido ? money(retido) + ' de sinal retido' : 'no dia', ags.some((a) => a.status === 'faltou') ? 'bad' : '') + '</div>';
-    if (fila.length) h += '<section class="card"><div class="ch"><h2>' + ic('fila') + 'Lista de espera</h2><span class="note">' + fila.length + '</span></div>' + fila.map((e) => { const c = cli(e.cliente), livre = db().equipe.some((b) => Dd.livres(b.id, e.data, Math.ceil(serv(e.servico).dur / 15) * 15).length); return '<div class="lem"><div class="rb"><b>' + esc(c.nome) + '</b><small>' + esc(serv(e.servico).nome) + ' · quer ' + diaLongo(e.data) + (e.avisado ? ' · avisado' : '') + '</small></div>' + (livre ? '<a class="btn wa sm" target="_blank" rel="noopener" href="' + wa(c.tel, 'Oi, ' + primeiro(c.nome) + '! Abriu um horário ' + diaLongo(e.data) + ' na ' + db().loja.nome + '. Garanta pelo nosso link pagando no Pix. 💈') + '" data-act="avisar-fila" data-id="' + e.id + '">' + ic('wa') + 'Abriu vaga: avisar</a>' : '<span class="tag">aguardando vaga</span>') + '</div>'; }).join('') + '</section>';
+    if (fila.length) h += '<section class="card"><div class="ch"><h2>' + ic('fila') + 'Lista de espera</h2><span class="note">' + fila.length + '</span></div>' + fila.map((e) => { const c = cli(e.cliente), livre = db().equipe.some((b) => faz(e.servico, b.id) && Dd.livres(b.id, e.data, Math.ceil(pr(e.servico, b.id).dur / 15) * 15).length); return '<div class="lem"><div class="rb"><b>' + esc(c.nome) + '</b><small>' + esc(serv(e.servico).nome) + ' · quer ' + diaLongo(e.data) + (e.avisado ? ' · avisado' : '') + '</small></div>' + (livre ? '<a class="btn wa sm" target="_blank" rel="noopener" href="' + wa(c.tel, 'Oi, ' + primeiro(c.nome) + '! Abriu um horário ' + diaLongo(e.data) + ' na ' + db().loja.nome + '. Garanta pelo nosso link pagando no Pix. 💈') + '" data-act="avisar-fila" data-id="' + e.id + '">' + ic('wa') + 'Abriu vaga: avisar</a>' : '<span class="tag">aguardando vaga</span>') + '</div>'; }).join('') + '</section>';
     if (!equipe.length) h += '<section class="card"><p class="vazio">Barbearia fechada neste dia.</p></section>';
     else {
       const ini = Math.min(...equipe.map((b) => Dd.mh(b.ini))), fim = Math.max(...equipe.map((b) => Dd.mh(b.fim))), PX = 1.5, agora = Dd.minAgora();
@@ -290,16 +297,17 @@
     folha('<h2>Encaixe / novo horário</h2><form data-form="encaixe"><div class="fg">' +
       '<label class="f w12"><span>Cliente</span><select name="cliente">' + opts([['', '— cliente novo —']].concat(db().clientes.slice().sort((a, b) => a.nome.localeCompare(b.nome)).map((c) => [c.id, c.nome]))) + '</select></label>' +
       '<label class="f w6"><span>Nome (se novo)</span><input name="nome"></label><label class="f w6"><span>WhatsApp (se novo)</span><input name="tel" type="tel"></label>' +
-      '<label class="f w12"><span>Serviço</span><select name="servico">' + opts(db().servicos.map((s) => [s.id, s.nome + ' · ' + money(s.preco)]), 's1') + '</select></label>' +
+      '<label class="f w12"><span>Serviço</span><select name="servico">' + opts(db().servicos.filter((s) => s.ativo).map((s) => [s.id, s.nome + ' · ' + faixa(s)]), 's1') + '</select></label>' +
       '<label class="f w6"><span>Barbeiro</span><select name="barbeiro">' + opts(db().equipe.map((b) => [b.id, b.nome]), 'b1') + '</select></label><label class="f w6"><span>Dia</span><input name="data" type="date" value="' + S.agDia + '"></label>' +
       '<div class="f w12"><span>Horário livre</span><div class="slots" id="enc-sl"></div></div></div><input type="hidden" name="hora"><div class="acts"><button class="btn primary block">Agendar</button></div></form>');
     slotsEncaixe();
   }
   function slotsEncaixe() {
     const f = $('form[data-form="encaixe"]'); if (!f) return;
-    const dur = Math.ceil(serv(f.servico.value).dur / 15) * 15, l = Dd.livres(f.barbeiro.value, f.data.value, dur);
-    f.hora.value = '';
-    $('#enc-sl').innerHTML = l.length ? l.map((h) => '<button type="button" class="sl" data-act="enc-hora" data-v="' + h + '">' + h + '</button>').join('') : '<p class="note">Sem horário livre nesse dia para esse barbeiro.</p>';
+    const pb = pr(f.servico.value, f.barbeiro.value); f.hora.value = '';
+    if (!pb) { $('#enc-sl').innerHTML = '<p class="note">' + esc(barb(f.barbeiro.value).nome) + ' não faz esse serviço.</p>'; return; }
+    const l = Dd.livres(f.barbeiro.value, f.data.value, Math.ceil(pb.dur / 15) * 15);
+    $('#enc-sl').innerHTML = '<p class="note">' + money(pb.preco) + ' · ' + durTxt(pb.dur) + ' com ' + esc(barb(f.barbeiro.value).nome) + '</p>' + (l.length ? l.map((h) => '<button type="button" class="sl" data-act="enc-hora" data-v="' + h + '">' + h + '</button>').join('') : '<p class="note">Sem horário livre nesse dia para esse barbeiro.</p>');
   }
   /* ---- clientes ---- */
   function statsCliente(c) {
@@ -381,11 +389,15 @@
       '<label class="cfg-l"><span>Chave Pix da barbearia</span><input data-cfg="chave" value="' + esc(c.chave) + '"></label></div></section>';
     h += '<section class="card pad"><div class="ch0"><h2>' + ic('presente') + 'Cartão fidelidade</h2><label class="sw"><input type="checkbox" data-fid="ativo"' + (f.ativo ? ' checked' : '') + ' aria-label="Cartão fidelidade"><span></span></label></div><div class="cfg' + (f.ativo ? '' : ' off') + '"><label class="cfg-l"><span>A cada</span><span class="in-u"><input type="number" min="2" max="30" data-fid="meta" value="' + f.meta + '"><em>atendimentos</em></span></label><label class="cfg-l"><span>Prêmio</span><input data-fid="premio" value="' + esc(f.premio) + '"></label></div></section>';
     h += '<section class="card pad"><div class="ch0"><h2>' + ic('subir') + 'Trazer clientes do sistema atual</h2></div><p class="note">Envie uma planilha (CSV) com nome e telefone. Os clientes entram aqui prontos para receber lembretes e o link de agendamento.</p><div class="acts"><label class="btn">' + ic('subir') + 'Escolher arquivo CSV<input type="file" accept=".csv,text/csv" id="csv" hidden></label><button class="btn" data-act="csv-exemplo">Usar planilha de exemplo</button></div><div id="csv-res"></div></section>';
-    h += '<section class="card"><div class="ch"><h2>Serviços</h2></div>' + db().servicos.map((s) => '<div class="svc"><label class="sw"><input type="checkbox" data-campo="ativo" data-id="' + s.id + '"' + (s.ativo ? ' checked' : '') + ' aria-label="Ativar ' + esc(s.nome) + '"><span></span></label><div class="rb"><b>' + esc(s.nome) + '</b><small>' + esc(s.desc) + '</small></div><label class="mini"><span>R$</span><input type="number" min="0" step="5" data-campo="preco" data-id="' + s.id + '" value="' + s.preco + '"></label><label class="mini"><span>min</span><input type="number" min="15" step="15" data-campo="dur" data-id="' + s.id + '" value="' + s.dur + '"></label></div>').join('') + '</section>';
+    h += '<section class="card"><div class="ch"><h2>Serviços</h2>' + (db().servicos.some((x) => x.precos) ? '<span class="note">preço por barbeiro</span>' : '') + '</div>' + db().servicos.map((s) => '<div class="svc"><label class="sw"><input type="checkbox" data-campo="ativo" data-id="' + s.id + '"' + (s.ativo ? ' checked' : '') + ' aria-label="Ativar ' + esc(s.nome) + '"><span></span></label><div class="rb"><b>' + esc(s.nome) + '</b><small>' + esc(s.desc) + '</small></div>' + (s.precos ? '<button class="btn sm" data-act="precos" data-id="' + s.id + '">' + tabelaCurta(s) + '</button></div>' : '<label class="mini"><span>R$</span><input type="number" min="0" step="5" data-campo="preco" data-id="' + s.id + '" value="' + s.preco + '"></label><label class="mini"><span>min</span><input type="number" min="15" step="15" data-campo="dur" data-id="' + s.id + '" value="' + s.dur + '"></label></div>')).join('') + '</section>';
     h += '<section class="card"><div class="ch"><h2>Equipe</h2></div>' + db().equipe.map((b) => '<div class="svc">' + av(b, true) + '<div class="rb"><b>' + esc(b.nome) + '</b><small>' + b.dias.map((d) => DSEM[d]).join(', ') + ' · ' + b.ini + ' às ' + b.fim + ' · almoço ' + b.almoco[0] + '</small></div><label class="mini"><span>comissão %</span><input type="number" min="0" max="100" step="5" data-campo="comissao" data-id="' + b.id + '" value="' + b.comissao + '"></label></div>').join('') + '</section>';
     h += '<section class="card"><div class="ch"><h2>Avaliações</h2><span class="note">' + nm.toFixed(1).replace('.', ',') + ' de 5 · ' + r.length + '</span></div>' + r.slice(0, 3).map((x) => '<div class="rev"><div class="rev-h"><b>' + esc(x.cliente) + '</b>' + estrelas(x.nota) + '<small>' + br(x.data) + '</small></div><p>' + esc(x.txt) + '</p></div>').join('') + '</section>';
     h += '<section class="card pad demo"><h2>Demonstração</h2><p class="note">Clientes, horários, pagamentos e valores são fictícios e ficam só neste aparelho. O Pix usa chave fictícia e nada é cobrado.</p><div class="acts"><button class="btn" data-act="restaurar">Restaurar dados fictícios</button></div></section>';
     return h;
+  }
+  const tabelaCurta = (s) => { const v = Object.values(s.precos).map((x) => x[0]), a = Math.min(...v), b = Math.max(...v); return (a === b ? money(a) : money(a) + '–' + money(b)) + ' · editar'; };
+  function folhaPrecos(s) {
+    folha('<h2>' + esc(s.nome) + '</h2><p class="note">Cada barbeiro tem o seu preço e o seu tempo. Desligue para quem não faz este serviço.</p><div class="tbp">' + db().equipe.map((b) => { const v = s.precos[b.id]; return '<div class="svc">' + av(b) + '<div class="rb"><b>' + esc(b.nome) + '</b></div><label class="sw"><input type="checkbox" data-pb="on" data-s="' + s.id + '" data-b="' + b.id + '"' + (v ? ' checked' : '') + ' aria-label="' + esc(b.nome) + ' faz este serviço"><span></span></label><label class="mini"><span>R$</span><input type="number" min="0" step="5" data-pb="preco" data-s="' + s.id + '" data-b="' + b.id + '" value="' + (v ? v[0] : '') + '"' + (v ? '' : ' disabled') + '></label><label class="mini"><span>min</span><input type="number" min="5" step="5" data-pb="dur" data-s="' + s.id + '" data-b="' + b.id + '" value="' + (v ? v[1] : '') + '"' + (v ? '' : ' disabled') + '></label></div>'; }).join('') + '</div>');
   }
   const cfgNum = (k, l, v, u) => '<label class="cfg-l"><span>' + l + '</span><span class="in-u"><input type="number" min="0" data-cfg="' + k + '" value="' + v + '"><em>' + u + '</em></span></label>';
   const cfgSw = (k, l, v) => '<label class="cfg-l sw-l"><span>' + l + '</span><span class="sw"><input type="checkbox" data-cfg="' + k + '"' + (v ? ' checked' : '') + '><span></span></span></label>';
@@ -396,6 +408,7 @@
       ['Cancelou no prazo', 'O valor vira crédito na hora', '—'],
       ['Faltou sem avisar', 'O sinal fica com a barbearia e aparece no caixa', '—'],
       ['Assinatura mensal (clube)', 'Sim, cobrada no Pix Automático', 'Tem assinaturas; Pix não é citado'],
+      ['Preço diferente por barbeiro', 'Sim', 'Sim'],
       ['Lembretes', 'WhatsApp, com confirmação por resposta', 'Lembretes automáticos; WhatsApp não é citado'],
       ['Lista de espera', 'Sim, com aviso no WhatsApp', 'Sim'],
       ['Cartão fidelidade', 'Sim, a cada N atendimentos', 'Não descreve programa de pontos'],
@@ -478,7 +491,7 @@
       case 'r-op': R.op = a.value; render.manter = true; render(); break;
       case 'usar-tel': { const f = a.closest('form'); f.tel.value = a.dataset.v; if (!f.nome.value) f.nome.value = a.dataset.n; break; }
       case 'r-pagar': {
-        const s = serv(R.servico), c = acharOuCriar(R.nome, R.tel), o = opcoes(c, s).find((x) => x.k === R.op && !x.bloqueado);
+        const s = comPreco(serv(R.servico), R.barbeiroFinal || R.barbeiro), c = acharOuCriar(R.nome, R.tel), o = opcoes(c, s).find((x) => x.k === R.op && !x.bloqueado);
         if (!o) { toast('Escolha como prefere pagar.'); break; }
         const bid = R.barbeiroFinal || R.barbeiro, dur = Math.ceil(s.dur / 15) * 15;
         if (Dd.livres(bid, R.data, dur).indexOf(R.hora) < 0) { toast('Esse horário acabou de ser ocupado. Escolha outro.'); R.passo = 3; render(); break; }
@@ -534,6 +547,7 @@
       case 'clube-pago': { const c = cli(id); c.clube.status = 'ativo'; salvar('Mensalidade recebida'); render.manter = true; render(); break; }
       case 'assinar': folhaAssinar(plano(id)); break;
       case 'comparar': folhaComparar(); break;
+      case 'precos': folhaPrecos(serv(id)); break;
       case 'csv-exemplo': { const r = importarCSV(CSV_EXEMPLO); $('#csv-res').innerHTML = resImport(r); break; }
       case 'restaurar': if (confirm('Voltar todos os dados fictícios ao início?')) { Dd.restaurar(); S.res = { passo: 1 }; toast('Dados restaurados'); render(); } break;
     }
@@ -558,7 +572,7 @@
       if (!g('hora')) { toast('Escolha um horário livre.'); return; }
       let cid = g('cliente');
       if (!cid) { if (!g('nome')) { toast('Escolha o cliente ou digite o nome.'); return; } cid = acharOuCriar(g('nome'), g('tel') || ('(92) 9' + Date.now().toString().slice(-8))).id; }
-      const s = serv(g('servico')), cl = clubeCobre(cli(cid), s.id);
+      const s = comPreco(serv(g('servico')), g('barbeiro')), cl = clubeCobre(cli(cid), s.id);
       db().agendamentos.push({ id: Dd.rid(), cliente: cid, barbeiro: g('barbeiro'), servico: s.id, data: g('data'), hora: g('hora'), dur: Math.ceil(s.dur / 15) * 15, preco: s.preco, status: 'confirmado', pagto: '', origem: 'balcão', lembrado: true, pagoTipo: cl && !cl.esgotado ? 'clube' : '' });
       S.agDia = g('data'); S.tab = 'agenda'; salvar('Horário agendado'); fecharFolha(); render();
     }
@@ -573,6 +587,14 @@
     if (t.closest('form[data-form="encaixe"]') && ['servico', 'barbeiro', 'data'].indexOf(t.name) >= 0) slotsEncaixe();
     if (t.dataset.cfg) { const cfg = cfgP(), k = t.dataset.cfg; cfg[k] = t.type === 'checkbox' ? t.checked : t.type === 'number' ? Math.max(0, Number(t.value) || 0) : t.value.trim(); salvar('Ajuste de pagamento salvo'); render.manter = true; render(); return; }
     if (t.dataset.fid) { const f = cfgF(), k = t.dataset.fid; f[k] = t.type === 'checkbox' ? t.checked : t.type === 'number' ? Math.max(2, Number(t.value) || 10) : t.value.trim(); salvar('Ajuste de fidelidade salvo'); render.manter = true; render(); return; }
+    if (t.dataset.pb) {
+      const s = serv(t.dataset.s), bid = t.dataset.b, cur = s.precos[bid];
+      if (t.dataset.pb === 'on') { if (t.checked) s.precos[bid] = cur || [s.preco, s.dur]; else if (Object.keys(s.precos).length > 1) delete s.precos[bid]; else { t.checked = true; toast('Pelo menos um barbeiro precisa fazer o serviço.'); return; } }
+      else if (cur) { if (t.dataset.pb === 'preco') cur[0] = Math.max(0, Number(t.value) || 0); else cur[1] = Math.max(5, Number(t.value) || 5); }
+      const v = Object.values(s.precos); s.preco = Math.min(...v.map((x) => x[0])); s.dur = Math.min(...v.map((x) => x[1]));
+      if (t.dataset.pb === 'on') { const row = t.closest('.svc'), v2 = s.precos[bid]; row.querySelectorAll('input[type=number]').forEach((x) => { x.disabled = !v2; x.value = v2 ? (x.dataset.pb === 'preco' ? v2[0] : v2[1]) : ''; }); }
+      salvar(s.nome + ' · ' + barb(bid).nome + ' atualizado'); render.manter = true; render(); return;
+    }
     if (!c) return;
     if (c === 'comissao') { const b = db().equipe.find((x) => x.id === t.dataset.id); b.comissao = Math.max(0, Math.min(100, Number(t.value) || 0)); salvar('Comissão do ' + b.nome + ': ' + b.comissao + '%'); return; }
     if (c === 'plano') { const p = plano(t.dataset.id); p.preco = Math.max(0, Number(t.value) || 0); salvar(p.nome + ': ' + money(p.preco) + '/mês'); render.manter = true; render(); return; }
@@ -584,6 +606,7 @@
 
   /* horários "aguardando Pix" de sessões antigas que passaram do prazo voltam para a agenda */
   db().agendamentos.forEach((a) => { if (a.status === 'aguardando' && (!a.expira || a.expira < Date.now())) { a.status = 'cancelado'; a.motivo = 'pagamento não concluído'; } }); Dd.salvar();
+  document.title = db().loja.nome + ' · Agendamento';
   render();
   setInterval(() => { if (S.modo === 'painel' && S.tab === 'agenda' && !$('.sheet-bg')) { render.manter = true; render(); } }, 60000);
   if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));

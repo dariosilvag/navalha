@@ -1,4 +1,8 @@
 {
+  "rewrites": [
+    { "source": "/mrkarol", "destination": "/index.html" },
+    { "source": "/mrkarol/", "destination": "/index.html" }
+  ],
   "headers": [
     { "source": "/(.*)", "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }] }
   ]

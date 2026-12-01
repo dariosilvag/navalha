@@ -3,7 +3,8 @@
    então sempre há agenda cheia hoje, lembretes para amanhã e histórico de caixa. Nomes e telefones são inventados. */
 (function (root) {
   'use strict';
-  const CHAVE = 'nv.db', VERSAO = 5, TZ = 'America/Manaus';
+  const PERFIL = (/^\/mrkarol/i.test(location.pathname) || /[?&]b=mrkarol/i.test(location.search)) ? 'mrkarol' : 'cortefino';
+  const CHAVE = PERFIL === 'mrkarol' ? 'nv.db.mrkarol' : 'nv.db', VERSAO = 6, TZ = 'America/Manaus';
   const pad = (n) => String(n).padStart(2, '0');
   const agoraTZ = () => { const p = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date()); const g = (t) => p.find((x) => x.type === t).value; return { data: g('year') + '-' + g('month') + '-' + g('day'), min: (Number(g('hour')) % 24) * 60 + Number(g('minute')) }; };
   const hoje = () => agoraTZ().data;
@@ -36,6 +37,71 @@
   ];
   const NOMES = ['André Luiz Souza', 'Bruno Carvalho', 'Carlos Eduardo Lima', 'Diego Fernandes', 'Eduardo Martins', 'Felipe Araújo', 'Gabriel Rocha', 'Henrique Costa', 'Igor Almeida', 'João Pedro Silva', 'Kauã Ribeiro', 'Lucas Moreira', 'Matheus Barbosa', 'Nicolas Pinto', 'Otávio Ramos', 'Paulo Vitor Dias', 'Rafael Teixeira', 'Samuel Freitas', 'Thiago Cardoso', 'Vinícius Gomes', 'Wesley Nunes', 'Yuri Campos', 'Arthur (filho do Diego)', 'Renan Batista', 'Marcos Antônio Reis', 'Gustavo Lopes', 'Leandro Prado', 'Rodrigo Mendes'];
 
+
+  /* ---------- Perfil Barbearia Mr. Karol: serviços, preços e equipe conforme a página pública da barbearia no Booksy (nov/2026).
+     Cada barbeiro tem seu preço e duração: precos[barbeiro] = [preço, minutos]. Clientes, agenda e valores de caixa são fictícios. ---------- */
+  const K = (k, m, r) => { const o = {}; if (m) o.b1 = m; if (k) o.b2 = k; if (r) { o.b3 = r; o.b4 = r; } return o; };
+  const SERV_MK = [
+    ['s1', 'Cabelo', 'Corte masculino com acabamento.', K([65, 40], [60, 30], [45, 40])],
+    ['s2', 'Barba', 'Barba completa.', K([65, 40], [60, 30], [45, 45])],
+    ['s3', 'Cabelo + barba', 'O combo da casa.', K([120, 80], [110, 60], [85, 80])],
+    ['s4', 'Acabamento', 'Pezinho e contorno entre um corte e outro.', K([15, 10], [15, 10], [15, 5])],
+    ['s5', 'Sobrancelha', 'Na navalha.', K([15, 10], [15, 10], [15, 5])],
+    ['s6', 'Cabelo + sobrancelha', '', K([80, 40], [75, 40], [60, 30])],
+    ['s7', 'Cabelo + barba + sobrancelha', 'O completo.', K([135, 80], [125, 70], [100, 60])],
+    ['s8', 'Barba + sobrancelha', '', K([80, 40], [60, 45], [60, 40])],
+    ['s9', 'Barba + acabamento', '', K([80, 40], [60, 35], [60, 30])],
+    ['s10', 'Hidratação', 'Tratamento para cabelo.', K([35, 30], [40, 15], [35, 30])],
+    ['s11', 'Cabelo + hidratação', '', K([100, 60], [90, 45], [80, 45])],
+    ['s12', 'Cabelo + barba + hidratação', '', K([150, 100], [140, 75], [120, 85])],
+    ['s13', 'Pigmentação', 'Preenche falhas e realça o desenho.', K([30, 30], [40, 30], [30, 20])],
+    ['s14', 'Cabelo + pigmentação', '', K([80, 70], [100, 60], null)],
+    ['s15', 'Barba + pigmentação', '', K([100, 70], [100, 50], [75, 45])],
+    ['s16', 'Cabelo + barba + pigmentação', '', K([150, 110], [160, 90], [115, 90])],
+    ['s17', 'Cabelo + barba + pigmentação + sobrancelha', '', K(null, null, [130, 90])],
+    ['s18', 'Alinhamento dos fios (cabelo médio)', 'Tratamento que alinha e relaxa os fios.', K(null, null, [100, 70])],
+    ['s19', 'Corte + alinhamento dos fios', '', K(null, null, [145, 90])],
+    ['s20', 'Cabelo + barba + alinhamento', '', K(null, null, [185, 120])]
+  ].map((x) => { const v = Object.values(x[3]); return { id: x[0], nome: x[1], desc: x[2], precos: x[3], preco: Math.min(...v.map((p) => p[0])), dur: Math.min(...v.map((p) => p[1])) }; });
+  const EQUIPE_MK = [
+    { id: 'b1', nome: 'Mr. Karol', apelido: 'Karol', cor: '#171513', comissao: 0, dias: [1, 2, 3, 4, 5, 6], ini: '09:30', fim: '18:00', almoco: ['12:00', '14:00'], esp: 'Fundador · tradição desde 1994', nota: 5.0 },
+    { id: 'b2', nome: 'Kleiton Carvalho', apelido: 'Kleiton', cor: '#6A635B', comissao: 50, dias: [1, 2, 3, 4, 5, 6], ini: '09:30', fim: '18:00', almoco: ['12:00', '14:00'], esp: 'Cabelo, barba e pigmentação', nota: 5.0 },
+    { id: 'b3', nome: 'Rafael Costa', apelido: 'Rafael', cor: '#9C7023', comissao: 45, dias: [1, 2, 3, 4, 5, 6], ini: '09:30', fim: '18:00', almoco: ['12:00', '14:00'], esp: 'Corte, barba e alinhamento dos fios', nota: 5.0 },
+    { id: 'b4', nome: 'Fernando Henrique', apelido: 'Fernando', cor: '#3A342E', comissao: 45, dias: [1, 2, 3, 4, 5, 6], ini: '09:30', fim: '18:00', almoco: ['12:00', '14:00'], esp: 'Corte masculino e barba', nota: 5.0 }
+  ];
+  const P = PERFIL === 'mrkarol' ? {
+    servicos: SERV_MK, equipe: EQUIPE_MK, sinal: 30,
+    peso: ['s1', 's1', 's1', 's1', 's3', 's3', 's3', 's3', 's2', 's2', 's7', 's7', 's6', 's4', 's5', 's13', 's16', 's10', 's11', 's18', 's15', 's9'],
+    planos: [
+      { id: 'p1', nome: 'Clube Cabelo', preco: 89, desc: '2 cortes por mês', servicos: ['s1', 's4'], limite: 2, ref: 130 },
+      { id: 'p2', nome: 'Clube Cabelo + Barba', preco: 159, desc: '2 combos cabelo + barba por mês', servicos: ['s1', 's2', 's3', 's4', 's5'], limite: 2, ref: 240 },
+      { id: 'p3', nome: 'Clube Ilimitado', preco: 229, desc: 'Cabelo, barba e sobrancelha à vontade', servicos: ['s1', 's2', 's3', 's4', 's5', 's6', 's7', 's8', 's9'], limite: 0, ref: 480, semana: true }
+    ],
+    loja: { nome: 'Barbearia Mr. Karol', slogan: 'Tradição desde 1994', end: 'Av. Ramos Ferreira, 1790 · Manaus/AM', tel: '(92) 90000-1994', instagram: '@barbeariamrkarol', nota: 5.0, nAval: 483, politicaFalta: '' },
+    pix: { chave: 'pix@mrkarol.demo', recebedor: 'BARBEARIA MR KAROL' },
+    avaliacoes: [
+      ['Diego', 5, 'Corto com o Kleiton há anos. Agora dá para pagar no Pix na hora de marcar, muito prático.', 'b2'],
+      ['Maurício', 5, 'O Mr. Karol é referência em Manaus. Atendimento de primeira.', 'b1'],
+      ['Ivan', 5, 'Corte masculino impecável com o Fernando. Pontual.', 'b4'],
+      ['Thiago', 5, 'Fiz cabelo, barba e sobrancelha com o Kleiton. Saí outro.', 'b2'],
+      ['Leonardo', 5, 'Alinhamento dos fios com o Rafael ficou excelente.', 'b3'],
+      ['Afrânio', 5, 'Tradição de verdade. Desde 1994 e continua o melhor.', 'b1'],
+      ['Robson', 4, 'Muito bom. O lembrete no WhatsApp me salvou.', 'b3'],
+      ['Antonio', 5, 'Ambiente top e atendimento no horário marcado.', 'b4']
+    ]
+  } : {
+    servicos: SERVICOS, equipe: EQUIPE, sinal: 20, peso: ['s1', 's1', 's1', 's3', 's3', 's3', 's2', 's2', 's4', 's5', 's6', 's7', 's8'],
+    planos: [
+      { id: 'p1', nome: 'Clube Corte', preco: 79, desc: '2 cortes por mês', servicos: ['s1', 's4'], limite: 2, ref: 90 },
+      { id: 'p2', nome: 'Clube Barba Feita', preco: 119, desc: '2 combos corte + barba por mês', servicos: ['s1', 's2', 's3', 's4'], limite: 2, ref: 140 },
+      { id: 'p3', nome: 'Clube Ilimitado', preco: 169, desc: 'Corte e barba à vontade', servicos: ['s1', 's2', 's3', 's4', 's5'], limite: 0, ref: 280, semana: true }
+    ],
+    loja: { nome: 'Barbearia Corte Fino', slogan: 'Tradição na navalha', end: 'Rua Exemplo, 250 · Centro · Manaus/AM', tel: '(92) 90000-4000', instagram: '@cortefino.demo', politicaFalta: 'Cancelamentos com até 2 h de antecedência. Duas faltas sem aviso pedem sinal de R$ 20 no próximo agendamento.' },
+    pix: { chave: 'pix@cortefino.demo', recebedor: 'BARBEARIA CORTE FINO' }, avaliacoes: null
+  };
+  /* preço e duração de um serviço com um barbeiro (null se ele não faz) */
+  function precoDe(s, bid) { if (!s) return null; if (!s.precos) return { preco: s.preco, dur: s.dur }; const v = s.precos[bid]; return v ? { preco: v[0], dur: v[1] } : null; }
+
   function semente() {
     const r = rng(20261130), H = hoje(), agoraMin = minAgora();
     /* ~300 clientes: os nomes da lista + combinações inventadas de nome e sobrenome */
@@ -48,20 +114,21 @@
     const sorteio = clientes.concat(clientes.slice(0, 90));
     const ags = [];
     const pega = (arr) => arr[Math.floor(r() * arr.length)];
-    const pesoServ = ['s1', 's1', 's1', 's3', 's3', 's3', 's2', 's2', 's4', 's5', 's6', 's7', 's8'];
+    const pesoServ = P.peso;
     const pagto = ['pix', 'pix', 'pix', 'cartao', 'cartao', 'dinheiro'];
     /* clientes "fiéis" voltam a cada 2-4 semanas; alguns sumiram (última visita há 35+ dias) */
     const sumidos = ['c5', 'c9', 'c14', 'c20', 'c26'], ultima = {};
     function preencheDia(d, ate) {
       const ds = dsem(d);
-      EQUIPE.forEach((b) => {
+      P.equipe.forEach((b) => {
         if (b.dias.indexOf(ds) < 0) return;
         let t = mh(b.ini) + (r() < .3 ? 30 : 0); const fim = mh(b.fim), al = b.almoco.map(mh);
         while (t < fim) {
           if (t >= al[0] && t < al[1]) { t = al[1]; continue; }
           const ocupa = r() < (d === H ? .78 : d > H ? .45 - Math.min(.3, difDias(H, d) * .04) : .72);
-          const sid = pega(pesoServ), s = SERVICOS.find((x) => x.id === sid);
-          const dur = Math.ceil(s.dur / 15) * 15;
+          let sid = pega(pesoServ), k = 0; while (!precoDe(P.servicos.find((x) => x.id === sid), b.id) && k++ < 20) sid = pega(pesoServ);
+          const s = P.servicos.find((x) => x.id === sid), pb = precoDe(s, b.id) || { preco: s.preco, dur: s.dur };
+          const dur = Math.ceil(pb.dur / 15) * 15;
           if (ocupa && t + dur <= fim && !(t < al[0] && t + dur > al[0])) {
             const ruim = (x) => (sumidos.indexOf(x.id) >= 0 && difDias(d, H) < 35) || (ultima[x.id] && difDias(ultima[x.id], d) < 12);
             let c = pega(sorteio), tries = 0;
@@ -70,7 +137,7 @@
             ultima[c.id] = d;
             const passado = d < H || (d === H && t + dur <= (ate == null ? agoraMin : ate));
             const st = passado ? (r() < .06 ? 'faltou' : 'concluido') : (d === H || d === dia(1) ? (r() < .55 ? 'confirmado' : 'agendado') : 'agendado');
-            ags.push({ id: 'a' + ags.length, cliente: c.id, barbeiro: b.id, servico: s.id, data: d, hora: hm(t), dur, preco: s.preco, status: st, pagto: st === 'concluido' ? pega(pagto) : '', origem: r() < .55 ? 'online' : (r() < .5 ? 'whatsapp' : 'balcão'), lembrado: d === dia(1) ? r() < .3 : false });
+            ags.push({ id: 'a' + ags.length, cliente: c.id, barbeiro: b.id, servico: s.id, data: d, hora: hm(t), dur, preco: pb.preco, status: st, pagto: st === 'concluido' ? pega(pagto) : '', origem: r() < .55 ? 'online' : (r() < .5 ? 'whatsapp' : 'balcão'), lembrado: d === dia(1) ? r() < .3 : false });
             t += dur + (r() < .35 ? 15 : 0);
           } else t += 15 + (r() < .5 ? 15 : 0);
         }
@@ -79,11 +146,7 @@
     for (let k = -42; k <= 6; k++) preencheDia(dia(k));
 
     /* Clube (assinatura mensal cobrada pelo Pix Automático) */
-    const planos = [
-      { id: 'p1', nome: 'Clube Corte', preco: 79, desc: '2 cortes por mês', servicos: ['s1', 's4'], limite: 2 },
-      { id: 'p2', nome: 'Clube Barba Feita', preco: 119, desc: '2 combos corte + barba por mês', servicos: ['s1', 's2', 's3', 's4'], limite: 2 },
-      { id: 'p3', nome: 'Clube Ilimitado', preco: 169, desc: 'Corte e barba à vontade', servicos: ['s1', 's2', 's3', 's4', 's5'], limite: 0 }
-    ];
+    const planos = P.planos.map((p) => Object.assign({}, p));
     const assinantes = clientes.slice(0, 90).filter(() => r() < .42).slice(0, 38);
     assinantes.forEach((c, i) => {
       const p = planos[i % 7 < 3 ? 0 : i % 7 < 6 ? 1 : 2], desde = dia(-Math.floor(20 + r() * 300));
@@ -97,10 +160,10 @@
       if (a.origem !== 'online') return;
       const x = r();
       if (x < .42) { a.pagoTipo = 'total'; a.desconto = Math.round(a.preco * .05 * 100) / 100; a.pago = a.preco - a.desconto; a.pagoVia = r() < .82 ? 'pix' : 'cartao'; if (a.status === 'concluido') a.pagto = 'antecipado'; }
-      else if (x < .72) { a.pagoTipo = 'sinal'; a.pago = 20; a.pagoVia = 'pix'; }
+      else if (x < .72 && a.preco > P.sinal) { a.pagoTipo = 'sinal'; a.pago = P.sinal; a.pagoVia = 'pix'; }
       if (a.status === 'faltou' && a.pago) a.retido = a.pago;
     });
-    const avaliacoes = [
+    const avaliacoes = P.avaliacoes ? P.avaliacoes.map((x, i) => ({ id: 'r' + (i + 1), cliente: x[0], nota: x[1], txt: x[2], barbeiro: x[3], data: dia(-2 - i * 3) })) : [
       { id: 'r1', cliente: 'Felipe Araújo', nota: 5, txt: 'Melhor degradê que já fiz. O Léo é detalhista demais.', barbeiro: 'b1', data: dia(-2) },
       { id: 'r2', cliente: 'Henrique Costa', nota: 5, txt: 'Agendei pelo celular em 1 minuto e fui atendido na hora marcada.', barbeiro: 'b2', data: dia(-4) },
       { id: 'r3', cliente: 'Matheus Barbosa', nota: 4, txt: 'Ótimo atendimento, só o estacionamento que é complicado.', barbeiro: 'b3', data: dia(-6) },
@@ -110,12 +173,12 @@
       { id: 'r7', cliente: 'Igor Almeida', nota: 4, txt: 'Muito bom. O lembrete no WhatsApp ajudou, eu ia esquecer.', barbeiro: 'b1', data: dia(-19) },
       { id: 'r8', cliente: 'Rafael Teixeira', nota: 5, txt: 'Pontual e caprichoso. Recomendo o combo corte + barba.', barbeiro: 'b2', data: dia(-23) }
     ];
-    const loja = { nome: 'Barbearia Corte Fino', slogan: 'Tradição na navalha', end: 'Rua Exemplo, 250 · Centro · Manaus/AM', tel: '(92) 90000-4000', instagram: '@cortefino.demo', politicaFalta: 'Cancelamentos com até 2 h de antecedência. Duas faltas sem aviso pedem sinal de R$ 20 no próximo agendamento.' };
+    const loja = Object.assign({}, P.loja);
     const config = {
-      pagamento: { ativo: true, sinal: 20, descontoPix: 5, sinalNovos: false, sinalFaltas: 2, permitirLocal: true, horasCancelar: 2, chave: 'pix@cortefino.demo', recebedor: 'BARBEARIA CORTE FINO', cidade: 'MANAUS' },
+      pagamento: { ativo: true, sinal: P.sinal, descontoPix: 5, sinalNovos: false, sinalFaltas: 2, permitirLocal: true, horasCancelar: 2, chave: P.pix.chave, recebedor: P.pix.recebedor, cidade: 'MANAUS' },
       fidelidade: { ativo: true, meta: 10, premio: 'Corte grátis' }
     };
-    return { versao: VERSAO, criado: H, loja, config, planos, servicos: SERVICOS.map((s) => Object.assign({ ativo: true }, s)), equipe: EQUIPE.map((b) => Object.assign({}, b)), clientes, agendamentos: ags, avaliacoes, pix: [] };
+    return { versao: VERSAO, criado: H, loja, config, planos, servicos: P.servicos.map((s) => Object.assign({ ativo: true }, s, s.precos ? { precos: JSON.parse(JSON.stringify(s.precos)) } : {})), equipe: P.equipe.map((b) => Object.assign({}, b)), clientes, agendamentos: ags, avaliacoes, pix: [] };
   }
 
   let db = null;
@@ -155,5 +218,5 @@
     let p = f('00', '01') + f('26', conta) + f('52', '0000') + f('53', '986') + (o.valor ? f('54', Number(o.valor).toFixed(2)) : '') + f('58', 'BR') + f('59', sem(o.nome).toUpperCase().slice(0, 25)) + f('60', sem(o.cidade).toUpperCase().slice(0, 15)) + f('62', f('05', sem(o.txid || '***').replace(/[^A-Za-z0-9]/g, '').slice(0, 25) || '***')) + '6304';
     return p + crc16(p);
   }
-  root.Dados = { carregar, salvar, restaurar, get db() { return db; }, hoje, minAgora, dia, dsem, difDias, hm, mh, rid, livres, pad, pix, crc16 };
+  root.Dados = { perfil: PERFIL, precoDe, carregar, salvar, restaurar, get db() { return db; }, hoje, minAgora, dia, dsem, difDias, hm, mh, rid, livres, pad, pix, crc16 };
 })(window);

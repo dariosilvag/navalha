@@ -37,3 +37,12 @@ Vercel → importar o repositório → *Framework: Other*, sem build. Localmente
 - Cartão fidelidade, lista de espera, importação de clientes por CSV e um comparativo com o Booksy.
 
 Tudo é simulado: a chave Pix é fictícia e nada é cobrado. A versão real precisa de um intermediador de pagamentos (PSP).
+
+## Versão personalizada: Barbearia Mr. Karol
+
+Endereço: `/mrkarol`. Também funciona com `?b=mrkarol`.
+
+- Nome, endereço, nota (5,0 com 483 avaliações), os quatro barbeiros e a tabela de serviços vêm da página pública da barbearia no Booksy (consultada em novembro de 2026).
+- Cada barbeiro tem seu próprio preço e duração para o mesmo serviço. Em Ajustes → Serviços → "editar", dá para mudar o preço de cada um ou desligar quem não faz o serviço.
+- Clientes, agenda, caixa, avaliações, plano do Clube, telefone e chave Pix são fictícios.
+- Os dados dessa versão ficam guardados separados da demonstração da "Barbearia Corte Fino".
