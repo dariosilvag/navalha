@@ -68,6 +68,9 @@
     '<g transform="translate(118 108)"><rect x="0" y="22" width="44" height="8" rx="2" fill="#2E2925"/><rect x="6" y="2" width="32" height="22" rx="6" fill="#3A342E"/><rect x="18" y="30" width="8" height="24" fill="#888"/></g><g transform="translate(238 108)"><rect x="0" y="22" width="44" height="8" rx="2" fill="#2E2925"/><rect x="6" y="2" width="32" height="22" rx="6" fill="#3A342E"/><rect x="18" y="30" width="8" height="24" fill="#888"/></g>' +
     [40, 346].map((x) => '<g transform="translate(' + x + ' 60)"><rect x="0" y="0" width="14" height="100" rx="7" fill="#fff"/><path d="M0 10 14 0M0 30 14 20M0 50 14 40M0 70 14 60M0 90 14 80" stroke="#C8963E" stroke-width="5"/><path d="M0 20 14 10M0 40 14 30M0 60 14 50M0 80 14 70" stroke="#171513" stroke-width="5"/><rect x="-3" y="-6" width="20" height="8" rx="3" fill="#C8963E"/><rect x="-3" y="98" width="20" height="8" rx="3" fill="#C8963E"/></g>').join('') + '</svg>';
 
+  const MK_ESCUDO = '<svg viewBox="0 0 100 116" aria-hidden="true"><defs><linearGradient id="mkg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F2D27A"/><stop offset=".55" stop-color="#C8963E"/><stop offset="1" stop-color="#8F6420"/></linearGradient></defs><path d="M50 3 93 15v38c0 30-19 51-43 60C26 104 7 83 7 53V15z" fill="url(#mkg)"/><path d="M50 10 86 20v33c0 25-15.5 43.5-36 52C29.5 96.5 14 78 14 53V20z" fill="none" stroke="#6E4C17" stroke-opacity=".55" stroke-width="1.6"/><text x="50" y="74" text-anchor="middle" font-family="Georgia,Times New Roman,serif" font-weight="700" font-size="58" fill="#B3262B" stroke="#F6E2A8" stroke-width="1.4" paint-order="stroke">K</text><path d="M28 85h16M56 85h16" stroke="#6E4C17" stroke-width="1.3"/><path d="M50 81.2l1.2 2.5 2.7.3-2 1.8.6 2.7-2.5-1.4-2.5 1.4.6-2.7-2-1.8 2.7-.3z" fill="#6E4C17"/><text x="50" y="99" text-anchor="middle" font-family="Georgia,serif" font-size="9.5" font-weight="700" letter-spacing="1.5" fill="#6E4C17">1994</text></svg>';
+  const CAPA_MK = '<svg viewBox="0 0 400 170" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><radialGradient id="mkr" cx=".72" cy=".42" r=".7"><stop offset="0" stop-color="#2A241C"/><stop offset="1" stop-color="#0E0D0C"/></radialGradient></defs><rect width="400" height="170" fill="url(#mkr)"/><path d="M0 150h400" stroke="#C8963E" stroke-opacity=".25"/></svg>';
+  const capaHtml = () => Dd.perfil === 'mrkarol' ? '<div class="capa mk">' + CAPA_MK + '<div class="mk-escudo">' + MK_ESCUDO + '</div>' : '<div class="capa">' + CAPA;
   /* ---------------- regras de pagamento, clube e fidelidade ---------------- */
   function usosClube(c) {
     const m = hoje().slice(0, 7);
@@ -108,9 +111,10 @@
      Na demonstração, as mensagens são registradas e mostradas na tela. Na versão real, saem pela API oficial do WhatsApp (Meta). */
   const MSG_TIPOS = [
     ['confirmacao', 'Confirmação do agendamento', 'Na hora em que o cliente agenda (e paga)', 'Olá, {nome}! Seu horário na {loja} está confirmado ✅\n{servico} com {barbeiro}\n{data} às {hora}\n{pagamento}\nPrecisa remarcar? É só responder esta mensagem.'],
+    ['remarcacao', 'Aviso de remarcação', 'Quando o horário muda', '{nome}, seu horário na {loja} foi remarcado ✅\n{servico} com {barbeiro}\n{data} às {hora}\n{pagamento}'],
     ['lembrete24', 'Lembrete na véspera', 'No dia anterior, às 18h', 'Oi, {nome}! Amanhã às {hora} você tem {servico} com {barbeiro} na {loja}. Responda 1 para confirmar ou 2 para remarcar. 💈'],
     ['lembrete2h', 'Lembrete 2 horas antes', '2 horas antes do horário', '{nome}, seu horário é daqui a pouco, às {hora}, com {barbeiro}. Até já! 💈'],
-    ['pos', 'Agradecimento e avaliação', 'Logo depois do atendimento', 'Valeu pela visita, {nome}! Como foi com o {barbeiro}? Avalie em 10 segundos: {link}\nCartão fidelidade: {selos}.'],
+    ['pos', 'Agradecimento e avaliação', 'Logo depois do atendimento', 'Valeu pela visita, {nome}! Gostou do atendimento com o {barbeiro}? Deixe sua avaliação no Google, ajuda muito a barbearia: {google}\nCartão fidelidade: {selos}.'],
     ['cancelamento', 'Aviso de cancelamento', 'Quando um horário é cancelado', '{nome}, seu horário de {data} às {hora} foi cancelado. {credito}Para marcar de novo: {link}'],
     ['retorno', 'Convite para voltar', 'Quando o cliente passa de 30 dias sem vir', 'Fala, {nome}! Já faz um tempo desde o seu último corte na {loja}. Bora agendar? Pague no Pix e ganhe {desconto}% de desconto: {link}']
   ];
@@ -129,7 +133,7 @@
   }
   function montarMsg(tipo, a, c, extra) {
     const t = cfgM()[tipo].txt, k = c ? carimbos(c) : { tem: 0, meta: 10 };
-    const v = { nome: primeiro(c && c.nome), loja: db().loja.nome, servico: a ? serv(a.servico).nome : '', barbeiro: a ? primeiro(barb(a.barbeiro).nome) === 'Mr.' ? barb(a.barbeiro).nome : primeiro(barb(a.barbeiro).nome) : '', data: a ? diaLongo(a.data) : '', hora: a ? a.hora : '', pagamento: a ? pagTxt(a) : '', link: linkAg(), selos: k.tem + ' de ' + k.meta, desconto: cfgP().descontoPix, credito: (extra && extra.credito) ? 'Os ' + money(extra.credito) + ' pagos viraram crédito para o próximo horário. ' : '' };
+    const v = { nome: primeiro(c && c.nome), loja: db().loja.nome, servico: a ? serv(a.servico).nome : '', barbeiro: a ? primeiro(barb(a.barbeiro).nome) === 'Mr.' ? barb(a.barbeiro).nome : primeiro(barb(a.barbeiro).nome) : '', data: a ? diaLongo(a.data) : '', hora: a ? a.hora : '', pagamento: a ? pagTxt(a) : '', link: linkAg(), google: db().loja.google || linkAg(), selos: k.tem + ' de ' + k.meta, desconto: cfgP().descontoPix, credito: (extra && extra.credito) ? 'Os ' + money(extra.credito) + ' pagos viraram crédito para o próximo horário. ' : '' };
     return t.replace(/\{(\w+)\}/g, (m, x) => (x in v ? v[x] : m));
   }
   function enviarMsg(tipo, a, c, extra) {
@@ -151,25 +155,58 @@
   const MSG_NOME = {}; MSG_TIPOS.forEach((t) => (MSG_NOME[t[0]] = t[1]));
   const bolha = (m) => '<div class="zap"><div class="zap-h">' + ic('wa') + '<b>' + esc(db().loja.nome) + '</b><small>agora</small></div><p>' + esc(m.txt).replace(/\n/g, '<br>') + '</p></div>';
 
+
+  /* ---------------- horários especiais, feriados e folgas ---------------- */
+  const excs = () => db().excecoes || (db().excecoes = []);
+  function avisoDia(d) {
+    const e = excs().filter((x) => d >= x.de && d <= (x.ate || x.de)); if (!e.length) return '';
+    return e.map((x) => x.barbeiro === 'todos' ? (x.tipo === 'fechado' ? 'Fechado: ' + x.motivo : 'Horário especial das ' + x.ini + ' às ' + x.fim + ': ' + x.motivo) : barb(x.barbeiro).nome + (x.tipo === 'fechado' ? ' não atende neste dia' : ' atende das ' + x.ini + ' às ' + x.fim) + (x.motivo ? ' (' + x.motivo.toLowerCase() + ')' : '')).join(' · ');
+  }
+  const descExc = (x) => (x.barbeiro === 'todos' ? (x.tipo === 'fechado' ? 'Barbearia fechada' : 'Barbearia aberta das ' + x.ini + ' às ' + x.fim) : barb(x.barbeiro).nome + (x.tipo === 'fechado' ? ' de folga' : ' das ' + x.ini + ' às ' + x.fim));
+  const periodo = (x) => (x.ate && x.ate !== x.de ? br(x.de) + ' a ' + br(x.ate) : DSEM[Dd.dsem(x.de)] + ', ' + br(x.de));
+  function avisosHtml() {
+    const fut = excs().filter((x) => (x.ate || x.de) >= hoje() && x.de <= Dd.dia(45)).sort((a, b) => (a.de < b.de ? -1 : 1));
+    return fut.length ? '<div class="avisos"><b>Avisos</b>' + fut.map((x) => '<p>' + ic('sino') + '<span><b>' + periodo(x) + '</b> · ' + esc(descExc(x)) + (x.motivo ? ' · ' + esc(x.motivo) : '') + '</span></p>').join('') + '</div>' : '';
+  }
+  function afetados(x) {
+    return db().agendamentos.filter((a) => (a.status === 'agendado' || a.status === 'confirmado') && a.data >= x.de && a.data <= (x.ate || x.de) && (x.barbeiro === 'todos' || x.barbeiro === a.barbeiro) && (x.tipo === 'fechado' || Dd.mh(a.hora) < Dd.mh(x.ini) || Dd.mh(a.hora) + a.dur > Dd.mh(x.fim)));
+  }
+  function folhaExcecao() {
+    folha('<h2>Horário especial, feriado ou folga</h2><form data-form="excecao"><div class="fg">' +
+      '<label class="f w12"><span>O que vai acontecer</span><select name="tipo"><option value="fechado">Fechar (feriado, folga, férias)</option><option value="aberto">Abrir em horário especial</option></select></label>' +
+      '<label class="f w12"><span>Para quem</span><select name="barbeiro"><option value="todos">Toda a barbearia</option>' + db().equipe.map((b) => '<option value="' + b.id + '">' + esc(b.nome) + '</option>').join('') + '</select></label>' +
+      '<label class="f w6"><span>De</span><input type="date" name="de" required value="' + Dd.dia(1) + '"></label><label class="f w6"><span>Até</span><input type="date" name="ate" value="' + Dd.dia(1) + '"></label>' +
+      '<label class="f w6 so-ab"><span>Abre às</span><input type="time" name="ini" value="09:00" step="900"></label><label class="f w6 so-ab"><span>Fecha às</span><input type="time" name="fim" value="14:00" step="900"></label>' +
+      '<label class="f w12"><span>Motivo (aparece para o cliente)</span><input name="motivo" placeholder="Ex.: Feriado, Férias, Semana do Natal"></label></div><div class="acts"><button class="btn primary block">Salvar</button></div></form>');
+  }
+
+
+  /* ---------------- promoção em horário vazio ---------------- */
+  const cfgPr = () => db().config.promo || (db().config.promo = { ativo: false, desconto: 15, dias: [2, 3], ate: '12:00' });
+  function promoDe(data, hora) { const p = cfgPr(); return p.ativo && p.desconto && p.dias.indexOf(Dd.dsem(data)) >= 0 && Dd.mh(hora) < Dd.mh(p.ate) ? p.desconto : 0; }
+  const promoTxt = () => { const p = cfgPr(); return p.dias.map((d) => DSEM[d]).join(', ').replace(/, ([^,]*)$/, ' e $1') + ' até ' + p.ate.replace(':00', 'h'); };
+  const promoLegenda = (d) => (slots(d).some((t) => promoDe(d, t.hora)) ? '<p class="promo-l">' + ic('presente') + '<span>Horários marcados com <b>−' + cfgPr().desconto + '%</b> saem mais baratos.</span></p>' : '');
+  const comPromo = (sp, pct) => (pct ? Object.assign({}, sp, { preco: Math.round(sp.preco * (1 - pct / 100) * 100) / 100, precoCheio: sp.preco }) : sp);
+
   /* ================================================================ CLIENTE ================================================================ */
   function aberto() {
-    const ds = Dd.dsem(hoje()), m = Dd.minAgora(), ts = db().equipe.filter((b) => b.dias.indexOf(ds) >= 0);
+    const m = Dd.minAgora(), ts = db().equipe.map((b) => Dd.expediente(b.id, hoje())).filter(Boolean);
     if (!ts.length) return { ab: false, txt: 'Fechado hoje' };
-    const ini = Math.min(...ts.map((b) => Dd.mh(b.ini))), fim = Math.max(...ts.map((b) => Dd.mh(b.fim)));
+    const ini = Math.min(...ts.map((x) => Dd.mh(x.ini))), fim = Math.max(...ts.map((x) => Dd.mh(x.fim)));
     return m >= ini && m < fim ? { ab: true, txt: 'Aberto agora · fecha às ' + Dd.hm(fim) } : { ab: false, txt: m < ini ? 'Abre às ' + Dd.hm(ini) : 'Fechado agora · abre amanhã' };
   }
   function viewCliente() {
     const L = db().loja, R = S.res, ab = aberto(), nm = notaMedia(), cfg = cfgP();
     const meus = db().agendamentos.filter((a) => a.meu && ['cancelado', 'aguardando'].indexOf(a.status) < 0 && a.data >= hoje()).sort((a, b) => (a.data + a.hora < b.data + b.hora ? -1 : 1));
-    let h = '<div class="capa">' + CAPA + '<div class="capa-tx"><h1>' + esc(L.nome) + '</h1><p>' + estrelas(nm) + ' <b>' + nm.toFixed(1).replace('.', ',') + '</b> · ' + nAval() + ' avaliações</p></div></div>';
-    h += '<div class="loja-info"><span class="' + (ab.ab ? 'ab' : 'fe') + '">' + ic('relogio') + ab.txt + '</span><span>' + ic('pin') + esc(L.end) + '</span>' + (cfg.ativo ? '<span class="pg">' + ic('pix') + 'Pague ao agendar: Pix, cartão, Apple Pay ou Google Pay' + '</span>' : '') + '</div>';
-    if (meus.length) h += '<section class="card"><div class="ch"><h2>Seus horários</h2></div>' + meus.map((a) => '<div class="meu"><div><b>' + esc(serv(a.servico).nome) + ' com ' + esc(barb(a.barbeiro).nome) + '</b><small>' + diaLongo(a.data) + ' às ' + a.hora + '</small><small class="pgs">' + rotuloPag(a) + '</small></div><button class="btn sm" data-act="cancelar-meu" data-id="' + a.id + '">Cancelar</button></div>').join('') + '</section>';
+    let h = capaHtml() + '<div class="capa-tx"><h1>' + esc(L.nome) + '</h1><p>' + estrelas(nm) + ' <b>' + nm.toFixed(1).replace('.', ',') + '</b> · ' + nAval() + ' avaliações</p></div></div>';
+    h += '<div class="loja-info"><span class="' + (ab.ab ? 'ab' : 'fe') + '">' + ic('relogio') + ab.txt + '</span><span>' + ic('pin') + esc(L.end) + '</span>' + (cfg.ativo ? '<span class="pg">' + ic('pix') + 'Pague ao agendar: Pix, cartão, Apple Pay ou Google Pay' + '</span>' : '') + (cfgPr().ativo ? '<span class="pg">' + ic('presente') + cfgPr().desconto + '% off ' + promoTxt() + '</span>' : '') + '</div>';
+    if (meus.length) h += '<section class="card"><div class="ch"><h2>Seus horários</h2></div>' + meus.map((a) => '<div class="meu"><div><b>' + esc(serv(a.servico).nome) + ' com ' + esc(barb(a.barbeiro).nome) + '</b><small>' + diaLongo(a.data) + ' às ' + a.hora + '</small><small class="pgs">' + rotuloPag(a) + '</small></div><div class="meu-b"><button class="btn sm" data-act="remarcar-meu" data-id="' + a.id + '">Remarcar</button><button class="btn sm" data-act="cancelar-meu" data-id="' + a.id + '">Cancelar</button></div></div>').join('') + '</section>';
     h += '<section class="card book" id="agendar"><div class="passos">' + ['Serviço', 'Profissional', 'Horário', 'Pagamento'].map((t, i) => { const p = Math.min(R.passo, 4), fim = R.passo === 7; return '<span class="' + (p === i + 1 && !fim ? 'on' : p > i + 1 || fim ? 'feito' : '') + '"><i>' + (p > i + 1 || fim ? ic('ok') : i + 1) + '</i>' + t + '</span>'; }).join('') + '</div>' + passo() + '</section>';
     if (db().planos.length) h += '<section class="card clube-c"><div class="ch"><h2>' + ic('clube') + 'Clube ' + esc(L.nome.replace('Barbearia ', '')) + '</h2><span class="note">assinatura mensal</span></div><p class="note pad0">Pague uma vez por mês no Pix Automático e agende sem pagar nada na hora. Cancele quando quiser pelo app do seu banco.</p><div class="planos">' +
       db().planos.map((p, i) => '<div class="plano' + (i === 1 ? ' dest' : '') + '">' + (i === 1 ? '<span class="pop">mais escolhido</span>' : '') + '<b>' + esc(p.nome) + '</b><div class="pp">' + money(p.preco) + '<small>/mês</small></div><small>' + esc(p.desc) + '</small>' + economia(p) + '<button class="btn ' + (i === 1 ? 'primary' : '') + ' sm" data-act="assinar" data-id="' + p.id + '">Assinar</button></div>').join('') + '</div></section>';
     h += '<section class="card"><div class="ch"><h2>Equipe</h2></div><div class="equipe">' + db().equipe.map((b) => '<div class="eq">' + av(b, true) + '<b>' + esc(b.nome) + '</b><small>' + esc(b.esp) + '</small><small class="nt">★ ' + b.nota.toFixed(1).replace('.', ',') + '</small></div>').join('') + '</div></section>';
     h += '<section class="card"><div class="ch"><h2>Avaliações</h2><span class="note">' + nm.toFixed(1).replace('.', ',') + ' de 5</span></div>' + db().avaliacoes.slice(0, 4).map((r) => '<div class="rev"><div class="rev-h"><b>' + esc(primeiro(r.cliente)) + '</b>' + estrelas(r.nota) + '<small>' + br(r.data) + ' · com ' + esc(barb(r.barbeiro).nome) + '</small></div><p>' + esc(r.txt) + '</p></div>').join('') + '</section>';
-    h += '<section class="card pad sobre"><h2>Funcionamento e regras</h2><ul>' + [1, 2, 3, 4, 5, 6, 0].map((d) => { const ts = db().equipe.filter((b) => b.dias.indexOf(d) >= 0); return '<li' + (d === Dd.dsem(hoje()) ? ' class="hj"' : '') + '><span>' + DSEML[d] + '</span><b>' + (ts.length ? Dd.hm(Math.min(...ts.map((b) => Dd.mh(b.ini)))) + ' às ' + Dd.hm(Math.max(...ts.map((b) => Dd.mh(b.fim)))) : 'fechado') + '</b></li>'; }).join('') + '</ul><p class="note">' + politicaTxt() + '</p></section>';
+    h += '<section class="card pad sobre"><h2>Funcionamento e regras</h2><ul>' + [1, 2, 3, 4, 5, 6, 0].map((d) => { const ts = db().equipe.filter((b) => b.dias.indexOf(d) >= 0); return '<li' + (d === Dd.dsem(hoje()) ? ' class="hj"' : '') + '><span>' + DSEML[d] + '</span><b>' + (ts.length ? Dd.hm(Math.min(...ts.map((b) => Dd.mh(b.ini)))) + ' às ' + Dd.hm(Math.max(...ts.map((b) => Dd.mh(b.fim)))) : 'fechado') + '</b></li>'; }).join('') + '</ul>' + avisosHtml() + '<p class="note">' + politicaTxt() + '</p></section>';
     return h;
   }
   function economia(p) { const e = (p.ref || 0) - p.preco; return e > 0 ? '<small class="eco">Economia de ' + (db().servicos.some((x) => x.precos) ? 'até ' : '') + money(e) + (p.semana ? ' indo 1× por semana' : '') + '</small>' : ''; }
@@ -184,20 +221,20 @@
     const R = S.res;
     if (R.passo === 1) return '<div class="lista-serv">' + db().servicos.filter((s) => s.ativo).map((s) => '<button class="sv" data-act="r-serv" data-id="' + s.id + '"><div><b>' + esc(s.nome) + '</b><small>' + esc(s.desc) + '</small><small class="dur">' + ic('relogio') + durTxt(s.dur) + '</small></div><span class="pr">' + faixa(s) + '</span></button>').join('') + '</div>';
     const s = serv(R.servico);
-    const bAtual = R.barbeiroFinal || (R.barbeiro !== 'qualquer' && R.barbeiro), sAt = bAtual ? comPreco(s, bAtual) : null;
-    const resumo = '<div class="resumo"><span>' + esc(s.nome) + ' · ' + (sAt ? money(sAt.preco) : faixa(s)) + '</span>' + (R.barbeiro ? '<span>' + (R.barbeiro === 'qualquer' && !R.barbeiroFinal ? 'Sem preferência' : esc(barb(R.barbeiroFinal || R.barbeiro).nome)) + '</span>' : '') + (R.hora ? '<span>' + br(R.data) + ' às ' + R.hora + '</span>' : '') + (R.passo < 6 ? '<button class="lk" data-act="r-volta">' + ic('voltar') + 'Voltar</button>' : '') + '</div>';
+    const bAtual = R.barbeiroFinal || (R.barbeiro !== 'qualquer' && R.barbeiro), sAt = bAtual ? comPromo(comPreco(s, bAtual), R.hora && !R.remarcar ? R.promo : 0) : null;
+    const resumo = '<div class="resumo">' + (R.remarcar ? '<span class="rem">Remarcando</span>' : '') + '<span>' + esc(s.nome) + (R.remarcar ? '' : ' · ' + (sAt ? (sAt.precoCheio ? '<s>' + money(sAt.precoCheio) + '</s> ' : '') + money(sAt.preco) : faixa(s))) + '</span>' + (R.barbeiro ? '<span>' + (R.barbeiro === 'qualquer' && !R.barbeiroFinal ? 'Sem preferência' : esc(barb(R.barbeiroFinal || R.barbeiro).nome)) + '</span>' : '') + (R.hora ? '<span>' + br(R.data) + ' às ' + R.hora + '</span>' : '') + (R.passo < 6 ? '<button class="lk" data-act="r-volta">' + ic('voltar') + 'Voltar</button>' : '') + '</div>';
     if (R.passo === 2) {
       return resumo + '<div class="lista-bar"><button class="bb" data-act="r-barb" data-id="qualquer"><span class="av g qq">' + ic('clientes') + '</span><div><b>Sem preferência</b><small>O primeiro horário livre</small></div></button>' +
         db().equipe.filter((b) => faz(s, b.id)).map((b) => { const pb = pr(s, b.id), prox = proxLivre(b.id, pb.dur); return '<button class="bb" data-act="r-barb" data-id="' + b.id + '">' + av(b, true) + '<div><b>' + esc(b.nome) + '</b><small>' + esc(b.esp) + ' · ★ ' + b.nota.toFixed(1).replace('.', ',') + '</small><small class="pb">' + money(pb.preco) + ' · ' + durTxt(pb.dur) + '</small><small class="lv">' + (prox ? 'Próximo livre: ' + (prox.data === hoje() ? 'hoje' : prox.data === Dd.dia(1) ? 'amanhã' : DSEM[Dd.dsem(prox.data)] + ' ' + br(prox.data)) + ' às ' + prox.hora : 'Sem horários') + '</small></div></button>'; }).join('') + '</div>';
     }
     if (R.passo === 3) {
-      const dias = Array.from({ length: 14 }, (_, i) => Dd.dia(i));
+      const dias = Array.from({ length: 28 }, (_, i) => Dd.dia(i));
       if (!R.data) R.data = (dias.find((d) => slots(d).length) || dias[0]);
       const sl = slots(R.data), grupos = [['Manhã', 0, 720], ['Tarde', 720, 1080], ['Noite', 1080, 1440]];
-      const fechadoDia = (d) => !db().equipe.some((b) => b.dias.indexOf(Dd.dsem(d)) >= 0);
+      const fechadoDia = (d) => !db().equipe.some((b) => Dd.expediente(b.id, d));
       const naFila = (db().espera || []).filter((e) => e.data === R.data && e.ativo).length;
-      return resumo + '<div class="dias">' + dias.map((d) => { const n = slots(d).length, fe = fechadoDia(d); return '<button class="dd' + (d === R.data ? ' on' : '') + (n ? '' : ' off') + '" data-act="r-dia" data-v="' + d + '"' + (fe ? ' disabled' : '') + '><small>' + (d === hoje() ? 'hoje' : DSEM[Dd.dsem(d)]) + '</small><b>' + Number(d.slice(8)) + '</b><small>' + (fe ? 'fechado' : n ? n + ' vagas' : 'lotado') + '</small></button>'; }).join('') + '</div>' +
-        '<p class="dia-l">' + diaLongo(R.data, true) + '</p>' + (sl.length ? grupos.map((g) => { const x = sl.filter((t) => Dd.mh(t.hora) >= g[1] && Dd.mh(t.hora) < g[2]); return x.length ? '<div class="gr"><small>' + g[0] + '</small><div class="slots">' + x.map((t) => '<button class="sl" data-act="r-hora" data-v="' + t.hora + '" data-b="' + t.b + '">' + t.hora + '</button>').join('') + '</div></div>' : ''; }).join('') :
+      return resumo + '<div class="dias">' + dias.map((d) => { const n = slots(d).length, fe = fechadoDia(d); return '<button class="dd' + (d === R.data ? ' on' : '') + (n ? '' : ' off') + '" data-act="r-dia" data-v="' + d + '"' + (fe ? ' disabled' : '') + '><small>' + (d === hoje() ? 'hoje' : DSEM[Dd.dsem(d)]) + '</small><b>' + Number(d.slice(8)) + '</b><small>' + (fe ? 'fechado' : n ? n + ' vagas' : 'lotado') + '</small>' + (function () { const e = excs().filter((x) => d >= x.de && d <= (x.ate || x.de) && (x.barbeiro === 'todos' || R.barbeiro === 'qualquer' || x.barbeiro === R.barbeiro)); return e.length ? '<em class="dd-a">' + (fe ? 'fechado' : e.some((x) => x.tipo === 'aberto') ? 'especial' : 'folga') + '</em>' : ''; })() + '</button>'; }).join('') + '</div>' +
+        '<p class="dia-l">' + diaLongo(R.data, true) + '</p>' + (avisoDia(R.data) ? '<p class="aviso-d">' + ic('sino') + esc(avisoDia(R.data)) + '</p>' : '') + promoLegenda(R.data) + (sl.length ? grupos.map((g) => { const x = sl.filter((t) => Dd.mh(t.hora) >= g[1] && Dd.mh(t.hora) < g[2]); return x.length ? '<div class="gr"><small>' + g[0] + '</small><div class="slots">' + x.map((t) => '<button class="sl' + (promoDe(R.data, t.hora) && !R.remarcar ? ' promo' : '') + '" data-act="r-hora" data-v="' + t.hora + '" data-b="' + t.b + '">' + t.hora + (promoDe(R.data, t.hora) && !R.remarcar ? '<em>−' + promoDe(R.data, t.hora) + '%</em>' : '') + '</button>').join('') + '</div></div>' : ''; }).join('') :
           fechadoDia(R.data) ? '<p class="vazio">Fechado neste dia.</p>' : '<div class="espera"><p>' + ic('fila') + '<span><b>Dia lotado.</b> Entre na lista de espera: se alguém cancelar, você recebe o aviso no WhatsApp e garante o horário pagando no Pix.' + (naFila ? ' (' + naFila + ' na fila)' : '') + '</span></p><button class="btn" data-act="espera">Entrar na lista de espera</button></div>');
     }
     if (R.passo === 4) {
@@ -205,7 +242,7 @@
         demoDica() + '<button class="btn primary block">Continuar</button></form>';
     }
     if (R.passo === 5) {
-      const b = barb(R.barbeiroFinal || R.barbeiro), sp = comPreco(s, b.id), c = db().clientes.find((x) => dig(x.tel) === dig(R.tel)), ops = opcoes(c, sp);
+      const b = barb(R.barbeiroFinal || R.barbeiro), sp = comPromo(comPreco(s, b.id), R.promo), c = db().clientes.find((x) => dig(x.tel) === dig(R.tel)), ops = opcoes(c, sp);
       if (!R.op || !ops.some((o) => o.k === R.op && !o.bloqueado)) R.op = (ops.find((o) => !o.bloqueado) || {}).k;
       const sel = ops.find((x) => x.k === R.op) || {};
       return resumo + '<div class="conf"><div class="conf-c">' + av(b, true) + '<div><b>' + esc(s.nome) + ' com ' + esc(b.nome) + '</b><small>' + diaLongo(R.data) + ' · ' + R.hora + ' às ' + Dd.hm(Dd.mh(R.hora) + sp.dur) + '</small><small>' + esc(primeiro(R.nome)) + ' · ' + esc(R.tel) + '</small></div></div>' +
@@ -217,9 +254,9 @@
     if (R.passo === 7) {
       const a = db().agendamentos.find((x) => x.id === R.feito); if (!a) { R.passo = 1; return passo(); }
       const b = barb(a.barbeiro), sv = serv(a.servico), L = db().loja, c = cli(a.cliente);
-      return '<div class="ok-box"><div class="ok-i">' + ic('ok') + '</div><h2>' + (a.pago ? 'Pago e confirmado!' : 'Agendado!') + '</h2><p><b>' + esc(sv.nome) + '</b> com <b>' + esc(b.nome) + '</b><br>' + diaLongo(a.data) + ' às ' + a.hora + '</p><p class="pgs ok">' + rotuloPag(a) + '</p>' +
+      return '<div class="ok-box"><div class="ok-i">' + ic('ok') + '</div><h2>' + (R.remarcou ? 'Remarcado!' : a.pago ? 'Pago e confirmado!' : 'Agendado!') + '</h2><p><b>' + esc(sv.nome) + '</b> com <b>' + esc(b.nome) + '</b><br>' + diaLongo(a.data) + ' às ' + a.hora + '</p><p class="pgs ok">' + rotuloPag(a) + '</p>' +
         '<div class="acts c"><button class="btn" data-act="ics" data-id="' + a.id + '">' + ic('cal') + 'Pôr na agenda</button><a class="btn wa" target="_blank" rel="noopener" href="' + wa(L.tel, 'Olá! Agendei ' + sv.nome + ' com o ' + b.nome + ' para ' + diaLongo(a.data) + ' às ' + a.hora + '. Nome: ' + c.nome + '.') + '">' + ic('wa') + 'Falar com a barbearia</a></div>' +
-        (function () { const m = (db().mensagens || []).find((x) => x.ag === a.id && x.tipo === 'confirmacao'); return m ? '<p class="note">' + ic('ok') + ' Enviamos a confirmação no seu WhatsApp:</p>' + bolha(m) : ''; })() + cartaoFid(c) + '<p class="note">' + (cfgM().lembrete24.ativo ? 'Você recebe um lembrete no WhatsApp no dia anterior' + (cfgM().lembrete2h.ativo ? ' e 2 horas antes' : '') + '.' : '') + '</p><button class="lk" data-act="r-novo">' + ic('mais') + 'Fazer outro agendamento</button><p class="note dica">Dica para a apresentação: toque em <b>Painel da barbearia</b> e veja este horário na agenda do ' + esc(b.nome) + ', já marcado como ' + (a.pagoTipo === 'clube' ? 'Clube' : a.pagoTipo === 'total' ? 'pago' : a.pagoTipo === 'sinal' ? 'sinal pago' : 'a receber') + '.</p></div>';
+        (function () { const m = (db().mensagens || []).find((x) => x.ag === a.id && (x.tipo === 'confirmacao' || x.tipo === 'remarcacao')); return m ? '<p class="note">' + ic('ok') + ' Enviamos ' + (m.tipo === 'remarcacao' ? 'o novo horário' : 'a confirmação') + ' no seu WhatsApp:</p>' + bolha(m) : ''; })() + cartaoFid(c) + '<p class="note">' + (cfgM().lembrete24.ativo ? 'Você recebe um lembrete no WhatsApp no dia anterior' + (cfgM().lembrete2h.ativo ? ' e 2 horas antes' : '') + '.' : '') + '</p><button class="lk" data-act="r-novo">' + ic('mais') + 'Fazer outro agendamento</button><p class="note dica">Dica para a apresentação: toque em <b>Painel da barbearia</b> e veja este horário na agenda do ' + esc(b.nome) + ', já marcado como ' + (a.pagoTipo === 'clube' ? 'Clube' : a.pagoTipo === 'total' ? 'pago' : a.pagoTipo === 'sinal' ? 'sinal pago' : 'a receber') + '.</p></div>';
     }
     return '';
   }
@@ -251,8 +288,8 @@
   function proxLivre(bid, dur) { for (let i = 0; i < 14; i++) { const d = Dd.dia(i), l = Dd.livres(bid, d, Math.ceil(dur / 15) * 15); if (l.length) return { data: d, hora: l[0] }; } return null; }
   function slots(data) {
     const R = S.res, d15 = (bid) => Math.ceil(pr(R.servico, bid).dur / 15) * 15;
-    if (R.barbeiro !== 'qualquer') return faz(R.servico, R.barbeiro) ? Dd.livres(R.barbeiro, data, d15(R.barbeiro)).map((h) => ({ hora: h, b: R.barbeiro })) : [];
-    const m = {}; db().equipe.filter((b) => faz(R.servico, b.id)).forEach((b) => Dd.livres(b.id, data, d15(b.id)).forEach((h) => { if (!m[h]) m[h] = b.id; }));
+    if (R.barbeiro !== 'qualquer') return faz(R.servico, R.barbeiro) ? Dd.livres(R.barbeiro, data, d15(R.barbeiro), R.remarcar).map((h) => ({ hora: h, b: R.barbeiro })) : [];
+    const m = {}; db().equipe.filter((b) => faz(R.servico, b.id)).forEach((b) => Dd.livres(b.id, data, d15(b.id), R.remarcar).forEach((h) => { if (!m[h]) m[h] = b.id; }));
     return Object.keys(m).sort().map((h) => ({ hora: h, b: m[h] }));
   }
   function ics(a) {
@@ -294,7 +331,7 @@
     return '';
   }
   function viewAgenda() {
-    const d = S.agDia, ds = Dd.dsem(d), ags = ativos().filter((a) => a.data === d), equipe = db().equipe.filter((b) => b.dias.indexOf(ds) >= 0 || ags.some((a) => a.barbeiro === b.id));
+    const d = S.agDia, ds = Dd.dsem(d), ags = ativos().filter((a) => a.data === d), equipe = db().equipe.filter((b) => Dd.expediente(b.id, d) || ags.some((a) => a.barbeiro === b.id)), xp = (b) => Dd.expediente(b.id, d) || { ini: b.ini, fim: b.fim, almoco: b.almoco, folga: true }; void ds;
     const fat = ags.filter((a) => a.status !== 'faltou').reduce((s, a) => s + a.preco, 0), feitos = ags.filter((a) => a.status === 'concluido');
     const antecip = ags.reduce((s, a) => s + (a.pago || 0), 0), retido = ags.reduce((s, a) => s + (a.retido || 0), 0);
     let livresN = 0; equipe.forEach((b) => (livresN += Dd.livres(b.id, d, 30).length));
@@ -304,13 +341,14 @@
     h += '<div class="dnav"><button class="btn ico" data-act="ag-dia" data-v="-1" aria-label="Dia anterior">' + ic('voltar') + '</button><div class="dnav-t"><b>' + diaLongo(d, true) + '</b>' + (d !== hoje() ? '<button class="lk" data-act="ag-hoje">ir para hoje</button>' : '') + '</div><button class="btn ico" data-act="ag-dia" data-v="1" aria-label="Próximo dia">' + ic('prox') + '</button></div>';
     h += '<div class="kpis">' + kpi('Agendados', ags.length, feitos.length + ' atendidos') + kpi('Previsto no dia', money(fat), money(antecip) + ' já pagos online', 'ok') + kpi('Horários livres', livresN ? '~' + Math.round(livresN / 2) : 0, 'de 30 min', livresN ? '' : 'warn') + kpi('Faltas', ags.filter((a) => a.status === 'faltou').length, retido ? money(retido) + ' de sinal retido' : 'no dia', ags.some((a) => a.status === 'faltou') ? 'bad' : '') + '</div>';
     if (fila.length) h += '<section class="card"><div class="ch"><h2>' + ic('fila') + 'Lista de espera</h2><span class="note">' + fila.length + '</span></div>' + fila.map((e) => { const c = cli(e.cliente), livre = db().equipe.some((b) => faz(e.servico, b.id) && Dd.livres(b.id, e.data, Math.ceil(pr(e.servico, b.id).dur / 15) * 15).length); return '<div class="lem"><div class="rb"><b>' + esc(c.nome) + '</b><small>' + esc(serv(e.servico).nome) + ' · quer ' + diaLongo(e.data) + (e.avisado ? ' · avisado' : '') + '</small></div>' + (livre ? '<a class="btn wa sm" target="_blank" rel="noopener" href="' + wa(c.tel, 'Oi, ' + primeiro(c.nome) + '! Abriu um horário ' + diaLongo(e.data) + ' na ' + db().loja.nome + '. Garanta pelo nosso link pagando no Pix. 💈') + '" data-act="avisar-fila" data-id="' + e.id + '">' + ic('wa') + 'Abriu vaga: avisar</a>' : '<span class="tag">aguardando vaga</span>') + '</div>'; }).join('') + '</section>';
+    if (avisoDia(d)) h += '<p class="aviso-d card">' + ic('sino') + esc(avisoDia(d)) + '</p>';
     if (!equipe.length) h += '<section class="card"><p class="vazio">Barbearia fechada neste dia.</p></section>';
     else {
-      const ini = Math.min(...equipe.map((b) => Dd.mh(b.ini))), fim = Math.max(...equipe.map((b) => Dd.mh(b.fim))), PX = 1.5, agora = Dd.minAgora();
+      const ini = Math.min(...equipe.map((b) => Dd.mh(xp(b).ini))), fim = Math.max(...equipe.map((b) => Dd.mh(xp(b).fim))), PX = 1.5, agora = Dd.minAgora();
       h += '<div class="grade-ag" style="--cols:' + equipe.length + '"><div class="horas" style="height:' + (fim - ini) * PX + 'px">' + Array.from({ length: Math.ceil((fim - ini) / 60) }, (_, i) => '<span style="top:' + (i * 60 * PX) + 'px">' + Dd.hm(ini + i * 60) + '</span>').join('') + '</div>' +
         equipe.map((b) => '<div class="colb"><div class="colb-h">' + av(b) + '<b>' + esc(b.nome) + '</b><small>' + ags.filter((a) => a.barbeiro === b.id).length + '</small></div><div class="trilho" style="height:' + (fim - ini) * PX + 'px">' +
           Array.from({ length: Math.ceil((fim - ini) / 60) }, (_, i) => '<i class="lh" style="top:' + (i * 60 * PX) + 'px"></i>').join('') +
-          '<div class="alm" style="top:' + (Dd.mh(b.almoco[0]) - ini) * PX + 'px;height:' + (Dd.mh(b.almoco[1]) - Dd.mh(b.almoco[0])) * PX + 'px">almoço</div>' +
+          (xp(b).folga ? '<div class="alm" style="top:0;height:100%">' + esc(avisoDia(d) ? 'folga' : 'não atende') + '</div>' : (Dd.mh(xp(b).almoco[1]) > Dd.mh(xp(b).almoco[0]) ? '<div class="alm" style="top:' + (Dd.mh(xp(b).almoco[0]) - ini) * PX + 'px;height:' + (Dd.mh(xp(b).almoco[1]) - Dd.mh(xp(b).almoco[0])) * PX + 'px">almoço</div>' : '')) +
           (d === hoje() && agora > ini && agora < fim ? '<div class="agora" style="top:' + (agora - ini) * PX + 'px"></div>' : '') +
           ags.filter((a) => a.barbeiro === b.id).map((a) => { const c = cli(a.cliente), s = serv(a.servico); return '<button class="bl ' + a.status + '" style="top:' + (Dd.mh(a.hora) - ini) * PX + 'px;height:' + (a.dur * PX - 3) + 'px;--c:' + b.cor + '" data-act="ag-abrir" data-id="' + a.id + '"><b>' + a.hora + ' ' + esc(primeiro(c.nome)) + '</b><small>' + esc(s.nome) + '</small><span class="sps">' + selo(a) + (a.meu ? '<em>novo · online</em>' : '') + '</span></button>'; }).join('') + '</div></div>').join('') + '</div>';
       h += '<p class="note leg"><i class="lg agendado"></i>agendado <i class="lg confirmado"></i>confirmado <i class="lg concluido"></i>atendido <i class="lg faltou"></i>faltou · <i class="sp pg">Pago</i> <i class="sp si">Sinal</i> <i class="sp clu">Clube</i></p>';
@@ -335,26 +373,26 @@
       '<div class="lin"><span>Cliente</span><small>' + (hist ? hist + ' visita' + (hist > 1 ? 's' : '') + ' antes desta' : 'primeira vez 🎉') + ' · veio por ' + esc(a.origem) + (faltasDe(c.id) ? ' · ' + faltasDe(c.id) + ' falta(s)' : '') + '</small></div>' + (c.obs ? '<p class="obs">' + esc(c.obs) + '</p>' : '');
     if (a.status === 'agendado' || a.status === 'confirmado') {
       h += (resta ? '<div class="f"><span>Receber ' + money(resta) + ' em</span><div class="seg wrap" id="pg">' + [['pix', 'Pix'], ['cartao', 'Cartão'], ['dinheiro', 'Dinheiro']].map((x, i) => '<label><input type="radio" name="pagto" value="' + x[0] + '"' + (i ? '' : ' checked') + '><span>' + x[1] + '</span></label>').join('') + '</div></div>' : '') +
-        '<div class="acts"><button class="btn primary" data-act="concluir" data-id="' + a.id + '">' + ic('ok') + (resta ? 'Atendido · receber ' + money(resta) : 'Atendido · já pago') + '</button>' + (a.status === 'agendado' ? '<button class="btn" data-act="confirmar" data-id="' + a.id + '">Marcar confirmado</button>' : '') + '</div>' +
+        '<div class="acts"><button class="btn primary" data-act="concluir" data-id="' + a.id + '">' + ic('ok') + (resta ? 'Atendido · receber ' + money(resta) : 'Atendido · já pago') + '</button>' + (a.status === 'agendado' ? '<button class="btn" data-act="confirmar" data-id="' + a.id + '">Marcar confirmado</button>' : '') + '<button class="btn" data-act="remarcar" data-id="' + a.id + '">Remarcar</button></div>' +
         '<div class="acts"><a class="btn wa sm" target="_blank" rel="noopener" href="' + wa(c.tel, 'Oi, ' + primeiro(c.nome) + '! Tudo certo para ' + (a.data === hoje() ? 'hoje' : diaLongo(a.data)) + ' às ' + a.hora + '? 💈') + '">' + ic('wa') + 'WhatsApp</a><button class="btn sm" data-act="faltou" data-id="' + a.id + '">Faltou' + (a.pago ? ' (reter sinal)' : '') + '</button><button class="btn sm" data-act="cancelar" data-id="' + a.id + '">Cancelar</button></div>';
     } else if (a.status === 'faltou') h += '<div class="acts"><a class="btn wa sm" target="_blank" rel="noopener" href="' + wa(c.tel, 'Oi, ' + primeiro(c.nome) + '! Sentimos sua falta hoje às ' + a.hora + '. Quer remarcar? 💈') + '">' + ic('wa') + 'Oferecer remarcação</a></div>';
     folha(h);
   }
-  function folhaEncaixe() {
+  function folhaEncaixe(ed) {
     const opts = (arr, v) => arr.map((o) => '<option value="' + esc(o[0]) + '"' + (o[0] === v ? ' selected' : '') + '>' + esc(o[1]) + '</option>').join('');
-    folha('<h2>Encaixe / novo horário</h2><form data-form="encaixe"><div class="fg">' +
-      '<label class="f w12"><span>Cliente</span><select name="cliente">' + opts([['', '— cliente novo —']].concat(db().clientes.slice().sort((a, b) => a.nome.localeCompare(b.nome)).map((c) => [c.id, c.nome]))) + '</select></label>' +
-      '<label class="f w6"><span>Nome (se novo)</span><input name="nome"></label><label class="f w6"><span>WhatsApp (se novo)</span><input name="tel" type="tel"></label>' +
-      '<label class="f w12"><span>Serviço</span><select name="servico">' + opts(db().servicos.filter((s) => s.ativo).map((s) => [s.id, s.nome + ' · ' + faixa(s)]), 's1') + '</select></label>' +
-      '<label class="f w6"><span>Barbeiro</span><select name="barbeiro">' + opts(db().equipe.map((b) => [b.id, b.nome]), 'b1') + '</select></label><label class="f w6"><span>Dia</span><input name="data" type="date" value="' + S.agDia + '"></label>' +
-      '<div class="f w12"><span>Horário livre</span><div class="slots" id="enc-sl"></div></div></div><input type="hidden" name="hora"><div class="acts"><button class="btn primary block">Agendar</button></div></form>');
+    folha('<h2>' + (ed ? 'Remarcar ' + esc(primeiro(cli(ed.cliente).nome)) : 'Encaixe / novo horário') + '</h2><form data-form="encaixe"' + (ed ? ' data-ed="' + ed.id + '"' : '') + '><div class="fg">' + (ed ? '<input type="hidden" name="cliente" value="' + ed.cliente + '"><p class="note w12">Hoje: ' + diaLongo(ed.data) + ' às ' + ed.hora + ' com ' + esc(barb(ed.barbeiro).nome) + '. O pagamento já feito continua valendo.</p>' : '') +
+      (ed ? '' : '<label class="f w12"><span>Cliente</span><select name="cliente">' + opts([['', '— cliente novo —']].concat(db().clientes.slice().sort((a, b) => a.nome.localeCompare(b.nome)).map((c) => [c.id, c.nome]))) + '</select></label>' +
+      '<label class="f w6"><span>Nome (se novo)</span><input name="nome"></label><label class="f w6"><span>WhatsApp (se novo)</span><input name="tel" type="tel"></label>') +
+      '<label class="f w12"><span>Serviço</span><select name="servico">' + opts(db().servicos.filter((s) => s.ativo).map((s) => [s.id, s.nome + ' · ' + faixa(s)]), ed ? ed.servico : 's1') + '</select></label>' +
+      '<label class="f w6"><span>Barbeiro</span><select name="barbeiro">' + opts(db().equipe.map((b) => [b.id, b.nome]), ed ? ed.barbeiro : 'b1') + '</select></label><label class="f w6"><span>Dia</span><input name="data" type="date" value="' + (ed ? ed.data : S.agDia) + '"></label>' +
+      '<div class="f w12"><span>Horário livre</span><div class="slots" id="enc-sl"></div></div></div><input type="hidden" name="hora"><div class="acts"><button class="btn primary block">' + (ed ? 'Remarcar e avisar o cliente' : 'Agendar') + '</button></div></form>');
     slotsEncaixe();
   }
   function slotsEncaixe() {
     const f = $('form[data-form="encaixe"]'); if (!f) return;
     const pb = pr(f.servico.value, f.barbeiro.value); f.hora.value = '';
     if (!pb) { $('#enc-sl').innerHTML = '<p class="note">' + esc(barb(f.barbeiro.value).nome) + ' não faz esse serviço.</p>'; return; }
-    const l = Dd.livres(f.barbeiro.value, f.data.value, Math.ceil(pb.dur / 15) * 15);
+    const l = Dd.livres(f.barbeiro.value, f.data.value, Math.ceil(pb.dur / 15) * 15, f.dataset.ed);
     $('#enc-sl').innerHTML = '<p class="note">' + money(pb.preco) + ' · ' + durTxt(pb.dur) + ' com ' + esc(barb(f.barbeiro.value).nome) + '</p>' + (l.length ? l.map((h) => '<button type="button" class="sl" data-act="enc-hora" data-v="' + h + '">' + h + '</button>').join('') : '<p class="note">Sem horário livre nesse dia para esse barbeiro.</p>');
   }
   /* ---- clientes ---- */
@@ -435,10 +473,12 @@
       cfgNum('descontoPix', 'Desconto para quem paga tudo antes', c.descontoPix, '%') + cfgNum('sinal', 'Valor do sinal', c.sinal, 'R$') + cfgNum('horasCancelar', 'Cancelamento com crédito até', c.horasCancelar, 'h antes') + cfgNum('sinalFaltas', 'Sinal obrigatório depois de', c.sinalFaltas, 'faltas') +
       cfgSw('permitirLocal', 'Permitir "pagar na barbearia"', c.permitirLocal) + cfgSw('sinalNovos', 'Pedir sinal na primeira visita', c.sinalNovos) +
       '<label class="cfg-l"><span>Chave Pix da barbearia</span><input data-cfg="chave" value="' + esc(c.chave) + '"></label></div></section>';
+    { const pp = cfgPr(); h += '<section class="card pad"><div class="ch0"><h2>' + ic('presente') + 'Promoção em horário vazio</h2><label class="sw"><input type="checkbox" data-promo="ativo"' + (pp.ativo ? ' checked' : '') + ' aria-label="Promoção em horário vazio"><span></span></label></div><p class="note">Desconto só nos dias e horários que costumam ficar parados. Aparece marcado na hora de escolher o horário.</p><div class="cfg' + (pp.ativo ? '' : ' off') + '"><label class="cfg-l"><span>Desconto</span><span class="in-u"><input type="number" min="5" max="50" step="5" data-promo="desconto" value="' + pp.desconto + '"><em>%</em></span></label><div class="cfg-l"><span>Dias</span><span class="dias-p">' + [1, 2, 3, 4, 5, 6].map((d) => '<label><input type="checkbox" data-promo="dia" value="' + d + '"' + (pp.dias.indexOf(d) >= 0 ? ' checked' : '') + '><span>' + DSEM[d] + '</span></label>').join('') + '</span></div><label class="cfg-l"><span>Até</span><input type="time" step="900" data-promo="ate" value="' + pp.ate + '" class="tm"></label></div></section>'; }
+    h += '<section class="card"><div class="ch"><h2>' + ic('cal') + 'Horários especiais e folgas</h2><button class="btn sm" data-act="exc-nova">' + ic('mais') + 'Adicionar</button></div>' + (function () { const l = excs().filter((x) => (x.ate || x.de) >= hoje()).sort((a, b) => (a.de < b.de ? -1 : 1)); return l.length ? l.map((x) => '<div class="lem"><div class="rb"><b>' + periodo(x) + ' · ' + esc(descExc(x)) + '</b><small>' + esc(x.motivo || '') + (afetados(x).length ? ' · ' + afetados(x).length + ' horário(s) marcado(s) para remarcar' : '') + '</small></div><button class="btn sm" data-act="exc-del" data-id="' + x.id + '">Remover</button></div>').join('') : '<p class="vazio">Nenhum feriado, folga ou horário especial marcado.</p>'; })() + '<p class="note pad">Feriados, folgas, férias e dias com horário diferente. A página de agendamento já mostra o aviso e só oferece os horários certos.</p></section>';
     { const M = cfgM(), ult = (db().mensagens || []).slice(0, 6), hojeN = (db().mensagens || []).filter((m) => new Date(m.em).toDateString() === new Date().toDateString()).length;
       h += '<section class="card pad"><div class="ch0"><h2>' + ic('wa') + 'Mensagens automáticas no WhatsApp</h2><span class="note">' + hojeN + ' hoje</span></div><p class="note">O cliente recebe cada mensagem sozinho, sem ninguém da barbearia precisar mandar. Toque para editar o texto.</p><div class="msgs">' +
-        MSG_TIPOS.map((t) => '<div class="msg-t"><div class="msg-h"><div class="rb"><b>' + t[1] + '</b><small>' + t[2] + '</small></div><label class="sw"><input type="checkbox" data-msg="' + t[0] + '" data-k="ativo"' + (M[t[0]].ativo ? ' checked' : '') + ' aria-label="' + t[1] + '"><span></span></label></div><details><summary>Ver e editar o texto</summary><textarea rows="5" data-msg="' + t[0] + '" data-k="txt">' + esc(M[t[0]].txt) + '</textarea><small class="note">Use {nome}, {servico}, {barbeiro}, {data}, {hora}, {pagamento} e {link}.</small></details></div>').join('') + '</div>' +
-        '<h3 class="h3s">Últimas enviadas</h3>' + (ult.length ? '<ul class="log">' + ult.map((m) => '<li><span>' + new Date(m.em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Manaus' }) + '</span><div><b>' + esc(cli(m.cliente).nome) + '</b><small>' + esc(MSG_NOME[m.tipo] || m.tipo) + '</small></div><button class="lk" data-act="ver-msg" data-id="' + m.id + '">ver</button></li>').join('') + '</ul>' : '<p class="note">Nenhuma ainda.</p>') + '</section>'; }
+        MSG_TIPOS.map((t) => '<div class="msg-t"><div class="msg-h"><div class="rb"><b>' + t[1] + '</b><small>' + t[2] + '</small></div><label class="sw"><input type="checkbox" data-msg="' + t[0] + '" data-k="ativo"' + (M[t[0]].ativo ? ' checked' : '') + ' aria-label="' + t[1] + '"><span></span></label></div><details><summary>Ver e editar o texto</summary><textarea rows="5" data-msg="' + t[0] + '" data-k="txt">' + esc(M[t[0]].txt) + '</textarea><small class="note">Use {nome}, {servico}, {barbeiro}, {data}, {hora}, {pagamento}, {link} e {google}.</small></details></div>').join('') + '</div>' +
+        '<label class="cfg-l gl"><span>Link de avaliação no Google</span><input data-loja="google" value="' + esc(db().loja.google || '') + '"></label><p class="note">Vai na mensagem de agradecimento, para todos os clientes. Mais avaliações no Google fazem a barbearia aparecer mais nas buscas.</p>' + '<h3 class="h3s">Últimas enviadas</h3>' + (ult.length ? '<ul class="log">' + ult.map((m) => '<li><span>' + new Date(m.em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Manaus' }) + '</span><div><b>' + esc(cli(m.cliente).nome) + '</b><small>' + esc(MSG_NOME[m.tipo] || m.tipo) + '</small></div><button class="lk" data-act="ver-msg" data-id="' + m.id + '">ver</button></li>').join('') + '</ul>' : '<p class="note">Nenhuma ainda.</p>') + '</section>'; }
     h += '<section class="card pad"><div class="ch0"><h2>' + ic('presente') + 'Cartão fidelidade</h2><label class="sw"><input type="checkbox" data-fid="ativo"' + (f.ativo ? ' checked' : '') + ' aria-label="Cartão fidelidade"><span></span></label></div><div class="cfg' + (f.ativo ? '' : ' off') + '"><label class="cfg-l"><span>A cada</span><span class="in-u"><input type="number" min="2" max="30" data-fid="meta" value="' + f.meta + '"><em>atendimentos</em></span></label><label class="cfg-l"><span>Prêmio</span><input data-fid="premio" value="' + esc(f.premio) + '"></label></div></section>';
     h += '<section class="card pad"><div class="ch0"><h2>' + ic('subir') + 'Trazer clientes do sistema atual</h2></div><p class="note">Envie uma planilha (CSV) com nome e telefone. Os clientes entram aqui prontos para receber lembretes e o link de agendamento.</p><div class="acts"><label class="btn">' + ic('subir') + 'Escolher arquivo CSV<input type="file" accept=".csv,text/csv" id="csv" hidden></label><button class="btn" data-act="csv-exemplo">Usar planilha de exemplo</button></div><div id="csv-res"></div></section>';
     h += '<section class="card"><div class="ch"><h2>Serviços</h2>' + (db().servicos.some((x) => x.precos) ? '<span class="note">preço por barbeiro</span>' : '') + '</div>' + db().servicos.map((s) => '<div class="svc"><label class="sw"><input type="checkbox" data-campo="ativo" data-id="' + s.id + '"' + (s.ativo ? ' checked' : '') + ' aria-label="Ativar ' + esc(s.nome) + '"><span></span></label><div class="rb"><b>' + esc(s.nome) + '</b><small>' + esc(s.desc) + '</small></div>' + (s.precos ? '<button class="btn sm" data-act="precos" data-id="' + s.id + '">' + tabelaCurta(s) + '</button></div>' : '<label class="mini"><span>R$</span><input type="number" min="0" step="5" data-campo="preco" data-id="' + s.id + '" value="' + s.preco + '"></label><label class="mini"><span>min</span><input type="number" min="15" step="15" data-campo="dur" data-id="' + s.id + '" value="' + s.dur + '"></label></div>')).join('') + '</section>';
@@ -461,6 +501,9 @@
       ['Faltou sem avisar', 'O sinal fica com a barbearia e aparece no caixa', '—'],
       ['Assinatura mensal (clube)', 'Sim, cobrada no Pix Automático', 'Tem assinaturas; Pix não é citado'],
       ['Preço diferente por barbeiro', 'Sim', 'Sim'],
+      ['Cliente remarca sozinho', 'Sim, mantendo o que já pagou', 'Sim'],
+      ['Promoção em horário vazio', 'Desconto automático nos dias e horas parados', 'Tem descontos em horários vagos'],
+      ['Pedido de avaliação no Google', 'Automático, depois do atendimento', 'As avaliações ficam no próprio Booksy'],
       ['Mensagens automáticas', 'WhatsApp: confirmação, lembretes, agradecimento, cancelamento e convite para voltar', 'Lembretes automáticos; WhatsApp não é citado'],
       ['Lista de espera', 'Sim, com aviso no WhatsApp', 'Sim'],
       ['Cartão fidelidade', 'Sim, a cada N atendimentos', 'Não descreve programa de pontos'],
@@ -540,16 +583,29 @@
       case 'r-serv': S.res = { passo: 2, servico: id, nome: R.nome, tel: R.tel }; render(); rolarAgendar(); break;
       case 'r-barb': R.barbeiro = id; R.barbeiroFinal = ''; R.passo = 3; R.data = ''; render(); rolarAgendar(); break;
       case 'r-dia': R.data = a.dataset.v; render.manter = true; render(); break;
-      case 'r-hora': R.hora = a.dataset.v; R.barbeiroFinal = a.dataset.b; R.passo = 4; render(); rolarAgendar(); break;
+      case 'r-hora': {
+        R.hora = a.dataset.v; R.barbeiroFinal = a.dataset.b; R.promo = promoDe(R.data, R.hora);
+        if (R.remarcar) {
+          const x = db().agendamentos.find((y) => y.id === R.remarcar), pb = pr(R.servico, R.barbeiroFinal);
+          Object.assign(x, { data: R.data, hora: R.hora, barbeiro: R.barbeiroFinal, servico: R.servico, dur: Math.ceil(pb.dur / 15) * 15, status: 'agendado', lembrado: false, remarcado: (x.remarcado || 0) + 1 });
+          if (x.pagoTipo !== 'clube' && x.pagoTipo !== 'total') x.preco = pb.preco;
+          enviarMsg('remarcacao', x); salvar('Horário remarcado'); R.feito = x.id; R.passo = 7; R.remarcou = true; delete R.remarcar; render(); rolarAgendar(); break;
+        }
+        R.passo = 4; render(); rolarAgendar(); break;
+      }
+      case 'remarcar-meu': {
+        if (minutosAte(ag) < cfgP().horasCancelar * 60) { toast('Faltam menos de ' + cfgP().horasCancelar + ' h. Para remarcar, fale com a barbearia.'); break; }
+        const c = cli(ag.cliente); S.res = { passo: 3, servico: ag.servico, barbeiro: ag.barbeiro, remarcar: ag.id, nome: c.nome, tel: c.tel, data: '' }; render(); rolarAgendar(); break;
+      }
       case 'r-volta': R.passo = Math.max(1, R.passo - 1); if (R.passo < 4) R.hora = ''; if (R.passo < 3) { R.barbeiro = ''; R.barbeiroFinal = ''; } render.manter = true; render(); break;
       case 'r-op': R.op = a.value; render.manter = true; render(); break;
       case 'usar-tel': { const f = a.closest('form'); f.tel.value = a.dataset.v; if (!f.nome.value) f.nome.value = a.dataset.n; break; }
       case 'r-pagar': {
-        const s = comPreco(serv(R.servico), R.barbeiroFinal || R.barbeiro), c = acharOuCriar(R.nome, R.tel), o = opcoes(c, s).find((x) => x.k === R.op && !x.bloqueado);
+        const s = comPromo(comPreco(serv(R.servico), R.barbeiroFinal || R.barbeiro), R.promo), c = acharOuCriar(R.nome, R.tel), o = opcoes(c, s).find((x) => x.k === R.op && !x.bloqueado);
         if (!o) { toast('Escolha como prefere pagar.'); break; }
         const bid = R.barbeiroFinal || R.barbeiro, dur = Math.ceil(s.dur / 15) * 15;
         if (Dd.livres(bid, R.data, dur).indexOf(R.hora) < 0) { toast('Esse horário acabou de ser ocupado. Escolha outro.'); R.passo = 3; render(); break; }
-        const n = { id: Dd.rid(), cliente: c.id, barbeiro: bid, servico: s.id, data: R.data, hora: R.hora, dur, preco: s.preco, status: 'agendado', pagto: '', origem: 'online', lembrado: false, meu: true };
+        const n = { id: Dd.rid(), cliente: c.id, barbeiro: bid, servico: s.id, data: R.data, hora: R.hora, dur, preco: s.preco, promo: R.promo || 0, status: 'agendado', pagto: '', origem: 'online', lembrado: false, meu: true };
         if (o.k === 'clube') { n.pagoTipo = 'clube'; n.pago = 0; }
         else if (o.k === 'total' || o.k === 'sinal') {
           n.pagoTipo = o.k; if (o.k === 'total') n.desconto = Math.round((o.desconto || 0) * 100) / 100;
@@ -567,7 +623,7 @@
       case 'copiar': { const t = $('#pix-code').textContent; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('Código Pix copiado'), () => toast('Selecione e copie o código')); break; }
       case 'simular-pago': confirmarPagamento('pix'); toast('Pix recebido · horário confirmado'); break;
       case 'r-desistir': { const p = db().agendamentos.find((x) => x.id === R.pend); if (p) { p.status = 'cancelado'; p.motivo = 'desistiu do pagamento'; } clearInterval(relogio); R.passo = 5; salvar('Horário liberado'); render(); break; }
-      case 'r-novo': S.res = { passo: 1, nome: R.nome, tel: R.tel }; render(); rolarAgendar(); break;
+      case 'r-novo': S.res = { passo: 1, nome: R.nome, tel: R.tel }; delete R.remarcou; render(); rolarAgendar(); break;
       case 'espera': {
         const nome = prompt('Seu nome:', R.nome || ''); if (!nome) break; const tel = prompt('Seu WhatsApp (com DDD):', R.tel || ''); if (!tel || dig(tel).length < 10) { toast('WhatsApp inválido'); break; }
         const c = acharOuCriar(nome, tel); R.nome = nome; R.tel = tel;
@@ -594,6 +650,7 @@
       case 'lembrar': ag.lembrado = true; salvar(); setTimeout(() => { render.manter = true; render(); }, 300); break;
       case 'avisar-fila': { const e = (db().espera || []).find((x) => x.id === id); if (e) { e.avisado = Date.now(); salvar(); setTimeout(() => { render.manter = true; render(); }, 300); } break; }
       case 'encaixe': folhaEncaixe(); break;
+      case 'remarcar': folhaEncaixe(ag); break;
       case 'encaixe-cli': folhaEncaixe(); { const f = $('form[data-form="encaixe"]'); f.cliente.value = id; } break;
       case 'enc-hora': { const f = a.closest('form'); f.hora.value = a.dataset.v; f.querySelectorAll('.sl').forEach((x) => x.classList.toggle('on', x === a)); break; }
       case 'cli-abrir': folhaCliente(cli(id)); break;
@@ -603,6 +660,8 @@
       case 'assinar': folhaAssinar(plano(id)); break;
       case 'comparar': folhaComparar(); break;
       case 'precos': folhaPrecos(serv(id)); break;
+      case 'exc-nova': folhaExcecao(); break;
+      case 'exc-del': { db().excecoes = excs().filter((x) => x.id !== id); salvar('Removido'); render.manter = true; render(); break; }
       case 'ver-msg': { const m = (db().mensagens || []).find((x) => x.id === id); if (m) folha('<h2>' + esc(MSG_NOME[m.tipo] || '') + '</h2><p class="note">Para ' + esc(cli(m.cliente).nome) + ' · ' + esc(cli(m.cliente).tel) + '</p>' + bolha(m)); break; }
       case 'csv-exemplo': { const r = importarCSV(CSV_EXEMPLO); $('#csv-res').innerHTML = resImport(r); break; }
       case 'restaurar': if (confirm('Voltar todos os dados fictícios ao início?')) { Dd.restaurar(); S.res = { passo: 1 }; toast('Dados restaurados'); render(); } break;
@@ -624,8 +683,18 @@
       S.res = { passo: 1, nome: c.nome, tel: c.tel };
       folha('<div class="ok-box"><div class="ok-i">' + ic('ok') + '</div><h2>Bem-vindo ao ' + esc(p.nome) + '!</h2><p>' + money(p.preco) + ' por mês, debitado todo dia ' + c.clube.dia + ' pelo Pix Automático.<br>Agora é só agendar: o serviço sai como <b>incluso no Clube</b>.</p><p class="note">Cancele quando quiser pelo app do seu banco.</p><button class="btn primary" data-act="fechar">Agendar meu horário</button></div>');
       render();
+    } else if (k === 'excecao') {
+      const x = { id: Dd.rid(), tipo: g('tipo'), barbeiro: g('barbeiro'), de: g('de'), ate: g('ate') && g('ate') >= g('de') ? g('ate') : g('de'), motivo: g('motivo') || (g('tipo') === 'fechado' ? (g('barbeiro') === 'todos' ? 'Fechado' : 'Folga') : 'Horário especial') };
+      if (x.tipo === 'aberto') { x.ini = g('ini') || '09:00'; x.fim = g('fim') || '14:00'; if (Dd.mh(x.fim) <= Dd.mh(x.ini)) { toast('O horário de fechar precisa ser depois do de abrir.'); return; } }
+      excs().push(x); const n = afetados(x).length; salvar(n ? 'Salvo. ' + n + ' horário(s) já marcado(s) nesse período: remarque pela Agenda.' : 'Salvo. A página de agendamento já foi atualizada.'); fecharFolha(); render.manter = true; render();
     } else if (k === 'encaixe') {
       if (!g('hora')) { toast('Escolha um horário livre.'); return; }
+      if (f.dataset.ed) {
+        const x = db().agendamentos.find((y) => y.id === f.dataset.ed), pb = pr(g('servico'), g('barbeiro'));
+        Object.assign(x, { data: g('data'), hora: g('hora'), barbeiro: g('barbeiro'), servico: g('servico'), dur: Math.ceil(pb.dur / 15) * 15, status: 'agendado', lembrado: false, remarcado: (x.remarcado || 0) + 1 });
+        if (x.pagoTipo !== 'clube' && x.pagoTipo !== 'total') x.preco = pb.preco;
+        const mm = enviarMsg('remarcacao', x); S.agDia = g('data'); salvar('Remarcado' + (mm ? ' · cliente avisado no WhatsApp' : '')); fecharFolha(); render(); return;
+      }
       let cid = g('cliente');
       if (!cid) { if (!g('nome')) { toast('Escolha o cliente ou digite o nome.'); return; } cid = acharOuCriar(g('nome'), g('tel') || ('(92) 9' + Date.now().toString().slice(-8))).id; }
       const s = comPreco(serv(g('servico')), g('barbeiro')), cl = clubeCobre(cli(cid), s.id);
@@ -640,9 +709,17 @@
   document.addEventListener('change', (ev) => {
     const t = ev.target, c = t.dataset.campo;
     if (t.id === 'csv' && t.files[0]) { const fr = new FileReader(); fr.onload = () => { $('#csv-res').innerHTML = resImport(importarCSV(String(fr.result))); }; fr.readAsText(t.files[0]); return; }
+    if (t.name === 'tipo' && t.closest('form[data-form="excecao"]')) t.closest('form').classList.toggle('ab', t.value === 'aberto');
     if (t.closest('form[data-form="encaixe"]') && ['servico', 'barbeiro', 'data'].indexOf(t.name) >= 0) slotsEncaixe();
     if (t.dataset.cfg) { const cfg = cfgP(), k = t.dataset.cfg; cfg[k] = t.type === 'checkbox' ? t.checked : t.type === 'number' ? Math.max(0, Number(t.value) || 0) : t.value.trim(); salvar('Ajuste de pagamento salvo'); render.manter = true; render(); return; }
     if (t.dataset.fid) { const f = cfgF(), k = t.dataset.fid; f[k] = t.type === 'checkbox' ? t.checked : t.type === 'number' ? Math.max(2, Number(t.value) || 10) : t.value.trim(); salvar('Ajuste de fidelidade salvo'); render.manter = true; render(); return; }
+    if (t.dataset.promo) {
+      const pp = cfgPr(), k = t.dataset.promo;
+      if (k === 'ativo') pp.ativo = t.checked; else if (k === 'desconto') pp.desconto = Math.max(5, Math.min(50, Number(t.value) || 15)); else if (k === 'ate') pp.ate = t.value || '12:00';
+      else if (k === 'dia') { const d = Number(t.value); pp.dias = t.checked ? pp.dias.concat([d]).sort() : pp.dias.filter((x) => x !== d); }
+      salvar('Promoção salva'); render.manter = true; render(); return;
+    }
+    if (t.dataset.loja) { db().loja[t.dataset.loja] = t.value.trim(); salvar('Link salvo'); return; }
     if (t.dataset.msg) { const m = cfgM()[t.dataset.msg]; if (t.dataset.k === 'ativo') m.ativo = t.checked; else m.txt = t.value; salvar('Mensagem salva'); return; }
     if (t.dataset.pb) {
       const s = serv(t.dataset.s), bid = t.dataset.b, cur = s.precos[bid];

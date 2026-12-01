@@ -52,3 +52,11 @@ Endereço: `/mrkarol`. Também funciona com `?b=mrkarol`.
 O cliente recebe seis mensagens automáticas: confirmação do agendamento (com o pagamento), lembrete na véspera, lembrete 2 horas antes, agradecimento com pedido de avaliação, aviso de cancelamento (com o crédito, se houver) e convite para voltar.
 
 Cada uma pode ser ligada, desligada e ter o texto editado em Ajustes → Mensagens. Na demonstração, as mensagens aparecem na tela e ficam no histórico. Na versão real, saem pela API oficial do WhatsApp (WhatsApp Cloud API, da Meta).
+
+## Melhorias (dezembro/2026)
+
+- **Remarcar:** o cliente troca o horário sozinho e mantém o que já pagou, respeitando o prazo de antecedência. O painel também remarca pela ficha do horário. Nos dois casos o cliente é avisado no WhatsApp.
+- **Horários especiais e folgas** (Ajustes): feriado, folga, férias ou um dia com horário diferente, para a barbearia toda ou para um barbeiro. A página de agendamento mostra o aviso e só oferece os horários certos. O painel avisa quantos horários já marcados precisam ser remarcados.
+- **Avaliação no Google:** a mensagem de agradecimento leva o link de avaliação no Google, para todos os clientes.
+- **Promoção em horário vazio:** desconto nos dias e horas escolhidos, marcado nos horários na hora de agendar.
+- **Mr. Karol:** versão simplificada da logo dele (escudo dourado com o K) na capa da página.

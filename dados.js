@@ -4,7 +4,7 @@
 (function (root) {
   'use strict';
   const PERFIL = (/^\/mrkarol/i.test(location.pathname) || /[?&]b=mrkarol/i.test(location.search)) ? 'mrkarol' : 'cortefino';
-  const CHAVE = PERFIL === 'mrkarol' ? 'nv.db.mrkarol' : 'nv.db', VERSAO = 6, TZ = 'America/Manaus';
+  const CHAVE = PERFIL === 'mrkarol' ? 'nv.db.mrkarol' : 'nv.db', VERSAO = 7, TZ = 'America/Manaus';
   const pad = (n) => String(n).padStart(2, '0');
   const agoraTZ = () => { const p = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date()); const g = (t) => p.find((x) => x.type === t).value; return { data: g('year') + '-' + g('month') + '-' + g('day'), min: (Number(g('hour')) % 24) * 60 + Number(g('minute')) }; };
   const hoje = () => agoraTZ().data;
@@ -99,11 +99,29 @@
     loja: { nome: 'Barbearia Corte Fino', slogan: 'Tradição na navalha', end: 'Rua Exemplo, 250 · Centro · Manaus/AM', tel: '(92) 90000-4000', instagram: '@cortefino.demo', politicaFalta: 'Cancelamentos com até 2 h de antecedência. Duas faltas sem aviso pedem sinal de R$ 20 no próximo agendamento.' },
     pix: { chave: 'pix@cortefino.demo', recebedor: 'BARBEARIA CORTE FINO' }, avaliacoes: null
   };
+  /* expediente de um barbeiro num dia, considerando feriados, folgas e aberturas especiais */
+  function exped(b, data, exs) {
+    if (!b) return null;
+    const ex = (exs || []).filter((e) => data >= e.de && data <= (e.ate || e.de) && (e.barbeiro === 'todos' || e.barbeiro === b.id));
+    if (ex.some((e) => e.tipo === 'fechado')) return null;
+    const ab = ex.find((e) => e.tipo === 'aberto');
+    if (ab) return { ini: ab.ini, fim: ab.fim, almoco: ab.almoco || ['00:00', '00:00'], especial: ab };
+    return b.dias.indexOf(dsem(data)) >= 0 ? { ini: b.ini, fim: b.fim, almoco: b.almoco } : null;
+  }
+  function excecoesIniciais() {
+    const ano = hoje().slice(0, 4), out = [], futuro = (d) => d > hoje();
+    const feriado = ano + '-12-08'; if (futuro(feriado)) out.push({ id: 'e1', tipo: 'fechado', barbeiro: 'todos', de: feriado, ate: feriado, motivo: 'Feriado de Nossa Senhora da Conceição' });
+    let natal = ano + '-12-25', dom = natal; while (dsem(dom) !== 0) dom = dia(-1, dom);
+    if (PERFIL === 'mrkarol' && futuro(dom)) out.push({ id: 'e2', tipo: 'aberto', barbeiro: 'todos', de: dom, ate: dom, ini: '09:30', fim: '14:00', motivo: 'Domingo especial da semana do Natal' });
+    let fd = dia(3); while (dsem(fd) === 0) fd = dia(1, fd);
+    out.push({ id: 'e3', tipo: 'fechado', barbeiro: PERFIL === 'mrkarol' ? 'b4' : 'b3', de: fd, ate: fd, motivo: 'Folga' });
+    return out;
+  }
   /* preço e duração de um serviço com um barbeiro (null se ele não faz) */
   function precoDe(s, bid) { if (!s) return null; if (!s.precos) return { preco: s.preco, dur: s.dur }; const v = s.precos[bid]; return v ? { preco: v[0], dur: v[1] } : null; }
 
   function semente() {
-    const r = rng(20261130), H = hoje(), agoraMin = minAgora();
+    const r = rng(20261130), H = hoje(), agoraMin = minAgora(), excecoes = excecoesIniciais();
     /* ~300 clientes: os nomes da lista + combinações inventadas de nome e sobrenome */
     const PRI = ['Adriano', 'Alan', 'Alex', 'Alexandre', 'Anderson', 'Antônio', 'Benício', 'Breno', 'Caio', 'Cauã', 'César', 'Cristiano', 'Daniel', 'Danilo', 'Davi', 'Douglas', 'Elias', 'Emanuel', 'Enzo', 'Erick', 'Fábio', 'Fernando', 'Flávio', 'Francisco', 'Guilherme', 'Hugo', 'Isaac', 'Ítalo', 'Jean', 'Jefferson', 'Jonas', 'Jorge', 'José', 'Juliano', 'Kevin', 'Leonardo', 'Luan', 'Luiz', 'Márcio', 'Mário', 'Maurício', 'Miguel', 'Murilo', 'Natan', 'Pedro', 'Raí', 'Ricardo', 'Robson', 'Sérgio', 'Tiago', 'Vitor', 'Wagner', 'Willian'];
     const SOB = ['Alves', 'Andrade', 'Azevedo', 'Barros', 'Bezerra', 'Braga', 'Brito', 'Castro', 'Cavalcante', 'Correia', 'Cunha', 'Farias', 'Ferreira', 'Garcia', 'Lacerda', 'Leite', 'Macedo', 'Machado', 'Medeiros', 'Melo', 'Miranda', 'Monteiro', 'Neves', 'Oliveira', 'Pacheco', 'Pereira', 'Queiroz', 'Rezende', 'Sales', 'Santana', 'Serra', 'Siqueira', 'Soares', 'Tavares', 'Vasconcelos', 'Viana'];
@@ -121,14 +139,14 @@
     function preencheDia(d, ate) {
       const ds = dsem(d);
       P.equipe.forEach((b) => {
-        if (b.dias.indexOf(ds) < 0) return;
-        let t = mh(b.ini) + (r() < .3 ? 30 : 0); const fim = mh(b.fim), al = b.almoco.map(mh);
+        const ex = exped(b, d, excecoes); if (!ex) return;
+        let t = mh(ex.ini) + (r() < .3 ? 30 : 0); const fim = mh(ex.fim), al = ex.almoco.map(mh);
         while (t < fim) {
           if (t >= al[0] && t < al[1]) { t = al[1]; continue; }
           const ocupa = r() < (d === H ? .78 : d > H ? .45 - Math.min(.3, difDias(H, d) * .04) : .72);
           let sid = pega(pesoServ), k = 0; while (!precoDe(P.servicos.find((x) => x.id === sid), b.id) && k++ < 20) sid = pega(pesoServ);
           const s = P.servicos.find((x) => x.id === sid), pb = precoDe(s, b.id) || { preco: s.preco, dur: s.dur };
-          const dur = Math.ceil(pb.dur / 15) * 15;
+          const dur = Math.ceil(pb.dur / 15) * 15; void ds;
           if (ocupa && t + dur <= fim && !(t < al[0] && t + dur > al[0])) {
             const ruim = (x) => (sumidos.indexOf(x.id) >= 0 && difDias(d, H) < 35) || (ultima[x.id] && difDias(ultima[x.id], d) < 12);
             let c = pega(sorteio), tries = 0;
@@ -173,12 +191,13 @@
       { id: 'r7', cliente: 'Igor Almeida', nota: 4, txt: 'Muito bom. O lembrete no WhatsApp ajudou, eu ia esquecer.', barbeiro: 'b1', data: dia(-19) },
       { id: 'r8', cliente: 'Rafael Teixeira', nota: 5, txt: 'Pontual e caprichoso. Recomendo o combo corte + barba.', barbeiro: 'b2', data: dia(-23) }
     ];
-    const loja = Object.assign({}, P.loja);
+    const loja = Object.assign({ google: 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(P.loja.nome + ' Manaus') }, P.loja);
     const config = {
       pagamento: { ativo: true, sinal: P.sinal, descontoPix: 5, sinalNovos: false, sinalFaltas: 2, permitirLocal: true, horasCancelar: 2, chave: P.pix.chave, recebedor: P.pix.recebedor, cidade: 'MANAUS' },
-      fidelidade: { ativo: true, meta: 10, premio: 'Corte grátis' }
+      fidelidade: { ativo: true, meta: 10, premio: 'Corte grátis' },
+      promo: { ativo: true, desconto: 15, dias: [2, 3], ate: '12:00' }
     };
-    return { versao: VERSAO, criado: H, loja, config, planos, servicos: P.servicos.map((s) => Object.assign({ ativo: true }, s, s.precos ? { precos: JSON.parse(JSON.stringify(s.precos)) } : {})), equipe: P.equipe.map((b) => Object.assign({}, b)), clientes, agendamentos: ags, avaliacoes, pix: [] };
+    return { versao: VERSAO, criado: H, loja, config, planos, servicos: P.servicos.map((s) => Object.assign({ ativo: true }, s, s.precos ? { precos: JSON.parse(JSON.stringify(s.precos)) } : {})), equipe: P.equipe.map((b) => Object.assign({}, b)), clientes, agendamentos: ags, avaliacoes, pix: [], excecoes };
   }
 
   let db = null;
@@ -195,10 +214,11 @@
   function salvar() { try { localStorage.setItem(CHAVE, JSON.stringify(db)); } catch (e) { /* segue em memória */ } }
   function restaurar() { db = semente(); salvar(); }
 
+  function expediente(bid, data) { return exped(db.equipe.find((x) => x.id === bid), data, db.excecoes); }
   /* horários livres de um barbeiro num dia para uma duração (passo de 15 min) */
   function livres(bid, data, dur, ignorar) {
-    const b = db.equipe.find((x) => x.id === bid); if (!b || b.dias.indexOf(dsem(data)) < 0) return [];
-    const ini = mh(b.ini), fim = mh(b.fim), al = b.almoco.map(mh), out = [];
+    const ex = expediente(bid, data); if (!ex) return [];
+    const ini = mh(ex.ini), fim = mh(ex.fim), al = ex.almoco.map(mh), out = [];
     const ocup = db.agendamentos.filter((a) => a.barbeiro === bid && a.data === data && a.status !== 'cancelado' && a.id !== ignorar).map((a) => [mh(a.hora), mh(a.hora) + a.dur]);
     const minimo = data === hoje() ? minAgora() + 20 : 0;
     for (let t = ini; t + dur <= fim; t += 15) {
@@ -218,5 +238,5 @@
     let p = f('00', '01') + f('26', conta) + f('52', '0000') + f('53', '986') + (o.valor ? f('54', Number(o.valor).toFixed(2)) : '') + f('58', 'BR') + f('59', sem(o.nome).toUpperCase().slice(0, 25)) + f('60', sem(o.cidade).toUpperCase().slice(0, 15)) + f('62', f('05', sem(o.txid || '***').replace(/[^A-Za-z0-9]/g, '').slice(0, 25) || '***')) + '6304';
     return p + crc16(p);
   }
-  root.Dados = { perfil: PERFIL, precoDe, carregar, salvar, restaurar, get db() { return db; }, hoje, minAgora, dia, dsem, difDias, hm, mh, rid, livres, pad, pix, crc16 };
+  root.Dados = { perfil: PERFIL, precoDe, expediente, carregar, salvar, restaurar, get db() { return db; }, hoje, minAgora, dia, dsem, difDias, hm, mh, rid, livres, pad, pix, crc16 };
 })(window);
